@@ -27,9 +27,9 @@ jobs:
           mkdir -p src/components src/lib src/data
 
           # Root-level index.html
-          for f in index.html; do
-            if [ ! -f "$f" ] && [ -f "src/$f" ]; then mv "src/$f" "$f"; fi
-          done
+          if [ ! -f "index.html" ] && [ -f "src/index.html" ]; then
+            mv "src/index.html" "index.html"
+          fi
 
           # Move any component files placed in root or wrong folders into src/components/
           for comp in MapQuizView.tsx AdminMapQuestionPanel.tsx AdminView.tsx SubjectsView.tsx HomeView.tsx QuizView.tsx RankView.tsx ChatView.tsx ProfileView.tsx GateView.tsx Header.tsx BottomNav.tsx BadgeModal.tsx LaunchSplash.tsx NotificationModal.tsx PWAInstallModal.tsx; do
@@ -69,10 +69,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f yarn.lock ]; then
+            yarn install --frozen-lockfile
+          elif [ -f pnpm-lock.yaml ]; then
+            corepack enable && pnpm install --frozen-lockfile
+          else
+            npm install
+          fi
 
       - name: Build production bundle
         run: npm run build
