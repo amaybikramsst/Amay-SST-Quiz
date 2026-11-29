@@ -29,6 +29,8 @@ interface HomeViewProps {
   allTimeEntries: RankEntry[];
   todayEntries: RankEntry[];
   latestVideo: LatestVideoConfig;
+  isLoadingRanks?: boolean;
+  todayRankClimb?: number;
   pendingBattle?: BattleChallengePayload | null;
   onAcceptBattle?: () => void;
   onDismissBattle?: () => void;
@@ -43,6 +45,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   allTimeEntries,
   todayEntries,
   latestVideo,
+  isLoadingRanks = false,
+  todayRankClimb = 0,
   pendingBattle = null,
   onAcceptBattle,
   onDismissBattle,
@@ -171,11 +175,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const barScale = fillReady ? animBarPct / 100 : 0;
   const immediateRival = raceData.nextAhead[0];
+  const showRankSkeleton = isLoadingRanks && raceData.totalPlayers <= 1;
 
   return (
     <div className="space-y-3.5">
       <div className="pt-1 pb-0.5 px-1">
-        <h1 className="text-[28px] sm:text-[34px] leading-[1.12] font-extrabold tracking-tight text-[#0B1B4D] dark:text-[#EAF0FF] break-words">
+        <h1 className="text-[26px] sm:text-[31px] leading-[1.15] font-bold tracking-tight text-[#0B1B4D] dark:text-[#EAF0FF] break-words">
           Hey, <span className="text-[#1457E0] dark:text-[#5AA2FF]">{profile.name}</span>{" "}
           <i className="animate-wave not-italic" aria-hidden="true">
             👋
@@ -193,19 +198,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <Swords className="w-5 h-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1457E0]/15 text-[#1457E0] dark:text-[#5AA2FF]">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1457E0]/15 text-[#1457E0] dark:text-[#5AA2FF]">
                 1v1 Battle Challenge
               </span>
-              <h2 className="text-base font-extrabold text-[#0B1B4D] dark:text-white mt-1 leading-snug">
+              <h2 className="text-base font-bold text-[#0B1B4D] dark:text-white mt-1 leading-snug">
                 {pendingBattle.challengerName} challenged you!
               </h2>
-              <p className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] mt-0.5">
+              <p className="text-xs font-medium text-[#5A6A92] dark:text-[#93A3CC] mt-0.5">
                 Target to beat:{" "}
-                <strong className="text-[#0B1B4D] dark:text-white font-mono-nums">
+                <strong className="font-semibold text-[#0B1B4D] dark:text-white font-mono-nums">
                   {pendingBattle.challengerCorrect}/{pendingBattle.challengerTotal}
                 </strong>{" "}
                 in{" "}
-                <strong className="text-[#0B1B4D] dark:text-white font-mono-nums">
+                <strong className="font-semibold text-[#0B1B4D] dark:text-white font-mono-nums">
                   {pendingBattle.challengerSecondsTaken}s
                 </strong>
               </p>
@@ -216,7 +221,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={onAcceptBattle}
-              className="flex-1 h-11 rounded-[18px] amay-play-btn text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition"
+              className="flex-1 h-11 rounded-[18px] amay-play-btn text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition"
             >
               <Swords className="w-4 h-4" />
               <span>Accept 1v1 Battle</span>
@@ -225,7 +230,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={onDismissBattle}
-                className="h-11 px-4 rounded-[18px] amay-card text-xs font-bold text-[#5A6A92] dark:text-[#93A3CC] cursor-pointer"
+                className="h-11 px-4 rounded-[18px] amay-card text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] cursor-pointer"
               >
                 Later
               </button>
@@ -236,7 +241,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       <section className="amay-card rounded-[28px] p-4 sm:p-5 space-y-4 overflow-hidden">
         <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0 flex-1 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold text-[#0B1B4D] dark:text-[#EAF0FF]">
+          <div className="min-w-0 flex-1 flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#0B1B4D] dark:text-[#EAF0FF]">
             {raceData.isSoleFirst && (
               <Crown className="w-4 h-4 text-[#D98A00] dark:text-[#FFC24D] shrink-0" />
             )}
@@ -247,7 +252,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </span>
           </div>
 
-          <div className="inline-flex p-0.5 rounded-full bg-[#1457E0]/10 dark:bg-white/10 text-xs font-bold shrink-0">
+          <div className="inline-flex p-0.5 rounded-full bg-[#1457E0]/10 dark:bg-white/10 text-xs font-semibold shrink-0">
             <button
               type="button"
               onClick={() => setRaceMode("td")}
@@ -275,31 +280,37 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="grid grid-cols-2 divide-x divide-[#1846AA]/12 dark:divide-white/12 rounded-2xl bg-[#1457E0]/[0.05] dark:bg-white/[0.04] border border-[#1846AA]/10 dark:border-white/10 py-3 px-2 overflow-hidden">
           <div className="px-2.5 sm:px-3 min-w-0">
-            <div className="text-[11px] font-bold text-[#5A6A92] dark:text-[#93A3CC]">
-              {raceMode === "td" ? "Today Rank" : "Overall Rank"}
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A6A92] dark:text-[#93A3CC]">
+              <span>{raceMode === "td" ? "Today Rank" : "Overall Rank"}</span>
+              {/* #4: Today Delta Chip */}
+              {raceMode === "td" && todayRankClimb > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold font-mono-nums">
+                  ↑ {todayRankClimb} today
+                </span>
+              )}
             </div>
             <div className="flex items-baseline gap-1 mt-0.5 whitespace-nowrap">
-              <strong className="text-[30px] sm:text-[34px] leading-none font-extrabold tracking-tight font-mono-nums text-[#1457E0] dark:text-[#5AA2FF]">
+              <strong className="text-[28px] sm:text-[32px] leading-none font-bold tracking-tight font-mono-nums text-[#1457E0] dark:text-[#5AA2FF]">
                 #{animRank}
               </strong>
-              <span className="text-xs font-bold text-[#5A6A92] dark:text-[#93A3CC] font-mono-nums">
+              <span className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] font-mono-nums">
                 /{raceData.totalPlayers}
               </span>
             </div>
           </div>
 
           <div className="pl-3.5 sm:pl-4 pr-2 min-w-0">
-            <div className="text-[11px] font-bold text-[#5A6A92] dark:text-[#93A3CC]">
+            <div className="text-[11px] font-semibold text-[#5A6A92] dark:text-[#93A3CC]">
               {raceMode === "td" ? "Today XP" : "Total XP"}
             </div>
             <div
               className="flex items-baseline gap-1 mt-0.5 whitespace-nowrap"
               title={`${raceData.myXp.toLocaleString()} XP`}
             >
-              <strong className="text-[30px] sm:text-[34px] leading-none font-extrabold tracking-tight font-mono-nums text-[#1457E0] dark:text-[#5AA2FF]">
+              <strong className="text-[28px] sm:text-[32px] leading-none font-bold tracking-tight font-mono-nums text-[#1457E0] dark:text-[#5AA2FF]">
                 {formatCompactXp(animXp)}
               </strong>
-              <span className="text-xs font-extrabold text-[#1457E0] dark:text-[#5AA2FF]">XP</span>
+              <span className="text-xs font-bold text-[#1457E0] dark:text-[#5AA2FF]">XP</span>
             </div>
           </div>
         </div>
@@ -311,9 +322,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <Flame className="w-4 h-4 fill-current" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0B1B4D] dark:text-white truncate">
+                <p className="text-xs font-semibold text-[#0B1B4D] dark:text-white truncate">
                   Only{" "}
-                  <span className="text-[#1457E0] dark:text-[#5AA2FF] font-mono-nums">
+                  <span className="text-[#1457E0] dark:text-[#5AA2FF] font-bold font-mono-nums">
                     {raceMode === "all"
                       ? formatCompactXp(immediateRival.xpToPass)
                       : immediateRival.xpToPass.toLocaleString()}{" "}
@@ -321,7 +332,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </span>{" "}
                   behind {immediateRival.name}
                 </p>
-                <span className="block text-[11px] font-semibold text-[#5A6A92] dark:text-[#93A3CC] truncate">
+                <span className="block text-[11px] font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate">
                   {immediateRival.questionsNeeded} right answer
                   {immediateRival.questionsNeeded === 1 ? "" : "s"} to overtake #{immediateRival.rank}
                 </span>
@@ -330,7 +341,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <button
               type="button"
               onClick={onStartNormalQuiz}
-              className="shrink-0 px-3 py-1.5 rounded-xl bg-[#1457E0] hover:brightness-110 text-white text-xs font-extrabold cursor-pointer active:scale-95 transition shadow-xs"
+              className="shrink-0 px-3 py-1.5 rounded-xl bg-[#1457E0] hover:brightness-110 text-white text-xs font-semibold cursor-pointer active:scale-95 transition shadow-xs"
             >
               Overtake
             </button>
@@ -343,9 +354,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <ShieldCheck className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0B1B4D] dark:text-white truncate">
+                <p className="text-xs font-semibold text-[#0B1B4D] dark:text-white truncate">
                   Holding #1 with a +
-                  <span className="font-mono-nums">
+                  <span className="font-bold font-mono-nums">
                     {raceMode === "all"
                       ? formatCompactXp(raceData.leadMargin)
                       : raceData.leadMargin.toLocaleString()}{" "}
@@ -353,7 +364,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   </span>{" "}
                   lead!
                 </p>
-                <span className="block text-[11px] font-semibold text-[#5A6A92] dark:text-[#93A3CC] truncate">
+                <span className="block text-[11px] font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate">
                   Play a quick quiz to extend your cushion
                 </span>
               </div>
@@ -363,13 +374,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#5A6A92] dark:text-[#93A3CC] truncate min-w-0">
+            <span className="font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate min-w-0">
               Filled:{" "}
-              <strong className="font-mono-nums font-extrabold text-[#1457E0] dark:text-[#5AA2FF]">
+              <strong className="font-mono-nums font-bold text-[#1457E0] dark:text-[#5AA2FF]">
                 {raceMode === "all" ? formatCompactXp(animXp) : animXp.toLocaleString()} XP
               </strong>
             </span>
-            <span className="font-mono-nums font-extrabold text-[#0B1B4D] dark:text-[#EAF0FF] shrink-0">
+            <span className="font-mono-nums font-bold text-[#0B1B4D] dark:text-[#EAF0FF] shrink-0">
               {raceMode === "all" ? formatCompactXp(barTargetXp) : barTargetXp.toLocaleString()} XP
             </span>
           </div>
@@ -412,69 +423,87 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <button
           type="button"
           onClick={onStartNormalQuiz}
-          className="w-full h-14 rounded-[28px] amay-play-btn text-white font-bold text-[18px] flex items-center justify-center gap-2.5 relative cursor-pointer active:scale-[0.98] transition-transform"
+          className="w-full h-14 rounded-[28px] amay-play-btn text-white font-semibold text-[17px] flex items-center justify-center gap-2.5 relative cursor-pointer active:scale-[0.98] transition-transform"
         >
           <Play className="w-5 h-5 fill-current" />
           <span>Play now</span>
           <ChevronRight className="w-5 h-5 absolute right-5" />
         </button>
 
-        <div className="rounded-2xl bg-[#1457E0]/[0.04] dark:bg-white/[0.04] border border-[#1846AA]/10 dark:border-white/10 divide-y divide-[#1846AA]/10 dark:divide-white/10 overflow-hidden">
-          {raceData.nextAhead[0] && (
-            <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[13px]">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono-nums w-9 text-xs font-bold text-[#5A6A92] dark:text-[#93A3CC] shrink-0">
-                  #{raceData.nextAhead[0].rank}
-                </span>
-                <span className="truncate font-semibold text-[#0B1B4D] dark:text-[#EAF0FF]">
-                  {raceData.nextAhead[0].name}
-                </span>
+        {/* #10: Subtle Skeleton Shimmer while ranks load, else 3-Row Mini Rank Table */}
+        {showRankSkeleton ? (
+          <div
+            className="rounded-2xl bg-[#1457E0]/[0.04] dark:bg-white/[0.04] border border-[#1846AA]/10 dark:border-white/10 divide-y divide-[#1846AA]/10 dark:divide-white/10 overflow-hidden"
+            aria-label="Loading leaderboard"
+          >
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="px-3.5 py-2.5 flex items-center justify-between gap-3 animate-pulse">
+                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                  <span className="w-7 h-3.5 rounded-md bg-[#1457E0]/12 dark:bg-white/10 shrink-0" />
+                  <span className="h-3.5 rounded-md bg-[#1457E0]/12 dark:bg-white/10 w-28" />
+                </div>
+                <span className="h-3.5 rounded-md bg-[#1457E0]/12 dark:bg-white/10 w-14 shrink-0" />
               </div>
-              <div className="flex items-center gap-2 shrink-0 font-mono-nums">
-                <span className="text-xs text-[#5A6A92] dark:text-[#93A3CC]">
-                  {raceMode === "all"
-                    ? formatCompactXp(raceData.nextAhead[0].xp)
-                    : raceData.nextAhead[0].xp.toLocaleString()}{" "}
-                  XP
-                </span>
-                <span className="inline-flex items-center text-xs font-extrabold text-[#1457E0] dark:text-[#5AA2FF]">
-                  <ArrowUpRight className="w-3 h-3" />+
-                  {raceMode === "all"
-                    ? formatCompactXp(raceData.nextAhead[0].xpToPass)
-                    : raceData.nextAhead[0].xpToPass.toLocaleString()}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[13px] bg-[#1457E0]/12 dark:bg-[#5AA2FF]/20 font-extrabold text-[#0B1B4D] dark:text-white">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-mono-nums w-9 text-xs shrink-0">#{raceData.myRank}</span>
-              <span className="truncate">{profile.name} (You)</span>
-            </div>
-            <span className="font-mono-nums font-bold text-[#1457E0] dark:text-[#5AA2FF] shrink-0">
-              {raceMode === "all" ? formatCompactXp(raceData.myXp) : raceData.myXp.toLocaleString()} XP
-            </span>
+            ))}
           </div>
-
-          {raceData.chaserBehind && (
-            <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[12px] font-medium text-[#5A6A92] dark:text-[#93A3CC]">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono-nums w-9 text-xs shrink-0">
-                  #{raceData.chaserBehind.rank}
-                </span>
-                <span className="truncate">{raceData.chaserBehind.name}</span>
+        ) : (
+          <div className="rounded-2xl bg-[#1457E0]/[0.04] dark:bg-white/[0.04] border border-[#1846AA]/10 dark:border-white/10 divide-y divide-[#1846AA]/10 dark:divide-white/10 overflow-hidden">
+            {raceData.nextAhead[0] && (
+              <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono-nums w-9 text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] shrink-0">
+                    #{raceData.nextAhead[0].rank}
+                  </span>
+                  <span className="truncate font-medium text-[#0B1B4D] dark:text-[#EAF0FF]">
+                    {raceData.nextAhead[0].name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 font-mono-nums">
+                  <span className="text-xs text-[#5A6A92] dark:text-[#93A3CC]">
+                    {raceMode === "all"
+                      ? formatCompactXp(raceData.nextAhead[0].xp)
+                      : raceData.nextAhead[0].xp.toLocaleString()}{" "}
+                    XP
+                  </span>
+                  <span className="inline-flex items-center text-xs font-bold text-[#1457E0] dark:text-[#5AA2FF]">
+                    <ArrowUpRight className="w-3 h-3" />+
+                    {raceMode === "all"
+                      ? formatCompactXp(raceData.nextAhead[0].xpToPass)
+                      : raceData.nextAhead[0].xpToPass.toLocaleString()}
+                  </span>
+                </div>
               </div>
-              <span className="font-mono-nums shrink-0">
-                −
-                {raceMode === "all"
-                  ? formatCompactXp(raceData.chaserBehind.gapBelow)
-                  : raceData.chaserBehind.gapBelow.toLocaleString()}{" "}
-                XP
+            )}
+
+            <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[13px] bg-[#1457E0]/12 dark:bg-[#5AA2FF]/20 font-bold text-[#0B1B4D] dark:text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono-nums w-9 text-xs shrink-0">#{raceData.myRank}</span>
+                <span className="truncate">{profile.name} (You)</span>
+              </div>
+              <span className="font-mono-nums font-semibold text-[#1457E0] dark:text-[#5AA2FF] shrink-0">
+                {raceMode === "all" ? formatCompactXp(raceData.myXp) : raceData.myXp.toLocaleString()} XP
               </span>
             </div>
-          )}
-        </div>
+
+            {raceData.chaserBehind && (
+              <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-[12px] font-normal text-[#5A6A92] dark:text-[#93A3CC]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono-nums w-9 text-xs shrink-0">
+                    #{raceData.chaserBehind.rank}
+                  </span>
+                  <span className="truncate">{raceData.chaserBehind.name}</span>
+                </div>
+                <span className="font-mono-nums shrink-0">
+                  −
+                  {raceMode === "all"
+                    ? formatCompactXp(raceData.chaserBehind.gapBelow)
+                    : raceData.chaserBehind.gapBelow.toLocaleString()}{" "}
+                  XP
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {onStartBlitz && (
@@ -488,14 +517,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <strong className="text-[17px] font-extrabold text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
+              <strong className="text-[16px] font-bold text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
                 20s Rapid Fire Blitz
               </strong>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
                 +2s / −2s
               </span>
             </div>
-            <span className="block text-xs font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate mt-0.5">
+            <span className="block text-xs font-normal text-[#5A6A92] dark:text-[#93A3CC] truncate mt-0.5">
               Science · SST · English · GK{" "}
               {blitzBest.correct > 0 ? `· Best: ${blitzBest.correct} right` : "· Tap fast!"}
             </span>
@@ -512,7 +541,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <span className="text-[28px]" aria-hidden="true">
           🎯
         </span>
-        <strong className="flex-1 text-[18px] font-bold text-[#0B1B4D] dark:text-[#EAF0FF]">
+        <strong className="flex-1 text-[17px] font-semibold text-[#0B1B4D] dark:text-[#EAF0FF]">
           Choose a subject
         </strong>
         <ChevronRight className="w-5 h-5 text-[#5A6A92] dark:text-[#93A3CC]" />
@@ -545,7 +574,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <strong className="block text-[16px] font-bold text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
+          <strong className="block text-[15px] font-semibold text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
             {latestVideo.title || "Latest video"}
           </strong>
           <span className="block text-sm text-[#5A6A92] dark:text-[#93A3CC] line-clamp-2">
@@ -556,13 +585,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </a>
 
       <div className="pt-1 pb-2 text-center space-y-2">
-        <p className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC]">Follow AmaySST</p>
+        <p className="text-xs font-medium text-[#5A6A92] dark:text-[#93A3CC]">Follow AmaySST</p>
         <div className="grid grid-cols-2 gap-3">
           <a
             href={SOCIAL_LINKS.instagram}
             target="_blank"
             rel="noopener noreferrer"
-            className="amay-card rounded-[20px] py-3 font-bold text-sm text-[#0B1B4D] dark:text-[#EAF0FF] hover:-translate-y-0.5 transition-transform"
+            className="amay-card rounded-[20px] py-3 font-semibold text-sm text-[#0B1B4D] dark:text-[#EAF0FF] hover:-translate-y-0.5 transition-transform"
           >
             Instagram
           </a>
@@ -570,7 +599,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             href={SOCIAL_LINKS.youtubeChannel}
             target="_blank"
             rel="noopener noreferrer"
-            className="amay-card rounded-[20px] py-3 font-bold text-sm text-[#0B1B4D] dark:text-[#EAF0FF] hover:-translate-y-0.5 transition-transform"
+            className="amay-card rounded-[20px] py-3 font-semibold text-sm text-[#0B1B4D] dark:text-[#EAF0FF] hover:-translate-y-0.5 transition-transform"
           >
             YouTube
           </a>
