@@ -134,7 +134,7 @@ function fingerprintQuestionText(text: string): string {
     .trim()
     .toLowerCase()
     .replace(/^(?:q\.?\s*\d+[\).:\-]?\s*|\d+[\).:\-]\s*)/i, "")
-    .replace(/[^a-z0-9\u0900-\u097f]+/g, " ")
+    .replace(/[^a-z0-9ऀ-ॿ]+/g, " ")
     .trim();
 }
 
@@ -154,7 +154,7 @@ create policy "Allow authenticated read taps" on public.candidate_events for sel
 const SETTINGS_SQL = `create table if not exists public.app_settings (
   key text primary key,
   value jsonb not null default '{}'::jsonb,
-  updated_at timestamptz default now()
+  updated_at timestamz default now()
 );
 alter table public.app_settings enable row level security;
 drop policy if exists "Allow public read app_settings" on public.app_settings;
@@ -261,7 +261,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [editQuizzes, setEditQuizzes] = useState(0);
   const [savingCandidate, setSavingCandidate] = useState(false);
 
-  // Admin Messages & Help state (sees ALL chats including student-deleted ones)
+  // Admin Messages & Help state
   const [chatMessages, setChatMessages] = useState<ChatMessageRow[]>([]);
   const [needsChatTable, setNeedsChatTable] = useState(false);
   const [copiedChatSql, setCopiedChatSql] = useState(false);
@@ -300,6 +300,43 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [parsingFile, setParsingFile] = useState(false);
   const [publishingBulk, setPublishingBulk] = useState(false);
   const [rawExtractPreview, setRawExtractPreview] = useState("");
+
+  // Declared before handlers that compute candidate Today XP
+  const istTodayXpMap = useMemo(() => {
+    const todayKey = getIstClock(botClockTick).dateKey;
+    const byGuest = new Map<string, number>();
+    const byName = new Map<string, number>();
+    for (const a of attempts) {
+      const ms = Date.parse(a.created_at);
+      if (!Number.isFinite(ms)) continue;
+      if (getIstClock(ms).dateKey !== todayKey) continue;
+      const earned = Number(a.xp_earned) || 0;
+      if (a.guest_uuid) {
+        byGuest.set(a.guest_uuid, (byGuest.get(a.guest_uuid) || 0) + earned);
+      } else if (a.candidate_name) {
+        byName.set(a.candidate_name, (byName.get(a.candidate_name) || 0) + earned);
+      }
+    }
+    return { byGuest, byName };
+  }, [attempts, botClockTick]);
+
+  const getCandidateAttemptsTodayIstXp = (c: AdminCandidateRow): number => {
+    const val = istTodayXpMap.byGuest.get(c.guest_uuid) ?? istTodayXpMap.byName.get(c.display_name) ?? 0;
+    return Math.max(0, val);
+  };
+
+  const getCandidateTodayIstXp = (c: AdminCandidateRow): number => {
+    const attemptsVal = getCandidateAttemptsTodayIstXp(c);
+    const todayKey = getIstClock(botClockTick).dateKey;
+    const ov = candidateTodayOverrides[c.guest_uuid];
+    const adminDelta = ov && ov.dateKey === todayKey ? ov.delta : 0;
+    return Math.max(0, attemptsVal + adminDelta);
+  };
+
+  const botSchedule = useMemo(() => {
+    const realTodayScores = candidates.filter((c) => !c.hidden).map((c) => getCandidateTodayIstXp(c));
+    return resolveBotRoster(botOverrides, realTodayScores, botClockTick, botDailyCeilings);
+  }, [botClockTick, botDailyCeilings, botOverrides, candidateTodayOverrides, candidates, istTodayXpMap]);
 
   const refreshAdminChatOnly = async () => {
     const res = await adminLoadAllChatMessages();
@@ -422,6 +459,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
       unsubscribe();
     };
   }, [adminEmail]);
+
+  useEffect(() => {
+    const key = botSchedule.clock.dateKey;
+    const ceil = botSchedule.competitionCeiling;
+    if (ceil > (botDailyCeilings[key] || 0)) {
+      const next = { ...botDailyCeilings, [key]: ceil };
+      setBotDailyCeilings(next);
+      saveBotDailyCeilings(next);
+      onBotDailyCeilingsChanged?.(next);
+    }
+  }, [botDailyCeilings, botSchedule.clock.dateKey, botSchedule.competitionCeiling, onBotDailyCeilingsChanged]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -763,7 +811,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
       "subject,level,question,option_a,option_b,option_c,option_d,answer,explanation",
       'sst,1,"Who was the first President of India?","Dr. Rajendra Prasad","Jawaharlal Nehru","Sardar Patel","B.R. Ambedkar",A,"Dr. Rajendra Prasad took office in 1950."',
       'sci,0,"What is the chemical symbol of water?","H2O","CO2","O2","NaCl",A,"Water is made of 2 hydrogen and 1 oxygen atoms."',
-    ].join("\n");
+    ].join("
+");
     const blob = new Blob([sample], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1269,53 +1318,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
       prev.some((m) => m.id === res.message!.id) ? prev : [...prev, res.message!]
     );
   };
-
-  const istTodayXpMap = useMemo(() => {
-    const todayKey = getIstClock(botClockTick).dateKey;
-    const byGuest = new Map<string, number>();
-    const byName = new Map<string, number>();
-    for (const a of attempts) {
-      const ms = Date.parse(a.created_at);
-      if (!Number.isFinite(ms)) continue;
-      if (getIstClock(ms).dateKey !== todayKey) continue;
-      const earned = Number(a.xp_earned) || 0;
-      if (a.guest_uuid) {
-        byGuest.set(a.guest_uuid, (byGuest.get(a.guest_uuid) || 0) + earned);
-      } else if (a.candidate_name) {
-        byName.set(a.candidate_name, (byName.get(a.candidate_name) || 0) + earned);
-      }
-    }
-    return { byGuest, byName };
-  }, [attempts, botClockTick]);
-
-  const getCandidateAttemptsTodayIstXp = (c: AdminCandidateRow): number => {
-    const val = istTodayXpMap.byGuest.get(c.guest_uuid) ?? istTodayXpMap.byName.get(c.display_name) ?? 0;
-    return Math.max(0, val);
-  };
-
-  const getCandidateTodayIstXp = (c: AdminCandidateRow): number => {
-    const attemptsVal = getCandidateAttemptsTodayIstXp(c);
-    const todayKey = getIstClock(botClockTick).dateKey;
-    const ov = candidateTodayOverrides[c.guest_uuid];
-    const adminDelta = ov && ov.dateKey === todayKey ? ov.delta : 0;
-    return Math.max(0, attemptsVal + adminDelta);
-  };
-
-  const botSchedule = useMemo(() => {
-    const realTodayScores = candidates.filter((c) => !c.hidden).map((c) => getCandidateTodayIstXp(c));
-    return resolveBotRoster(botOverrides, realTodayScores, botClockTick, botDailyCeilings);
-  }, [botClockTick, botDailyCeilings, botOverrides, candidateTodayOverrides, candidates, istTodayXpMap]);
-
-  useEffect(() => {
-    const key = botSchedule.clock.dateKey;
-    const ceil = botSchedule.competitionCeiling;
-    if (ceil > (botDailyCeilings[key] || 0)) {
-      const next = { ...botDailyCeilings, [key]: ceil };
-      setBotDailyCeilings(next);
-      saveBotDailyCeilings(next);
-      onBotDailyCeilingsChanged?.(next);
-    }
-  }, [botDailyCeilings, botSchedule.clock.dateKey, botSchedule.competitionCeiling, onBotDailyCeilingsChanged]);
 
   const filteredBots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -2118,12 +2120,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {/* TAB 4: QUESTIONS, PLAIN-TEXT MAP QUESTIONS & BULK FILE UPLOAD */}
       {tab === "questions" && (
         <div className="space-y-5">
-          {/* Plain-Text India Map Question Creator & Inline Answer Editor */}
           <div onClick={() => setMapSpotCount(getAllMapQuestions().length)}>
             <AdminMapQuestionPanel />
           </div>
 
-          {/* 1-Tap Duplicate Question Cleaner Card */}
           <div className="amay-card rounded-[26px] p-4 sm:p-5 border border-[#1846AA]/15 dark:border-white/10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -2217,7 +2217,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
             )}
           </div>
 
-          {/* Question Bank Inventory & High-Level Gap Advisor */}
           <div className="amay-card rounded-[28px] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

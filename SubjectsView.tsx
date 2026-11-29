@@ -387,7 +387,6 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
         </div>
       </div>
 
-      {/* Interactive India Map Subject Spotlight */}
       {onOpenMapQuiz && (
         <button
           type="button"
