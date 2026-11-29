@@ -28,9 +28,12 @@ import {
   Sparkles,
   AlertTriangle,
   CheckCircle2,
+  Compass,
 } from "lucide-react";
+import { AdminMapQuestionPanel } from "./AdminMapQuestionPanel";
 import { BENCHMARK_PLAYERS } from "../data/benchmarks";
 import { STATIC_QUESTIONS, type SubjectKey } from "../data/questions";
+import { getAllMapQuestions } from "../lib/mapQuizData";
 import {
   getCompetitionCeiling,
   getIstClock,
@@ -142,7 +145,7 @@ const TAP_SQL = `create table if not exists public.candidate_events (
   action text not null,
   detail text default '',
   screen text default '',
-  created_at timestamptz default now()
+  created_at timestamz default now()
 );
 alter table public.candidate_events enable row level security;
 create policy "Allow public insert taps" on public.candidate_events for insert to anon, authenticated with check (true);
@@ -187,6 +190,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [installFilter, setInstallFilter] = useState<"all" | "installed" | "not_installed">("all");
   const [stats, setStats] = useState({ users: 0, tests: 0, questions: 0, totalXp: 0 });
   const [dynamicQuestions, setDynamicQuestions] = useState<DynamicQuestionRow[]>([]);
+  const [mapSpotCount, setMapSpotCount] = useState<number>(() => getAllMapQuestions().length);
   const [candidates, setCandidates] = useState<AdminCandidateRow[]>([]);
   const [installStatusMap, setInstallStatusMap] = useState<Record<string, boolean>>({});
   const [attempts, setAttempts] = useState<AdminAttemptRow[]>([]);
@@ -374,6 +378,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
     setStats(st);
     setDynamicQuestions(dqs);
+    setMapSpotCount(getAllMapQuestions().length);
     setCandidates(cands);
     setInstallStatusMap(installMap);
     setAttempts(atts);
@@ -781,8 +786,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
     onQuestionsChanged();
   };
 
-  // Detect duplicate dynamic questions (comparing oldest-first so the original copy is kept,
-  // and also catching uploaded rows that duplicate built-in static questions)
   const duplicateAnalysis = useMemo(() => {
     const staticFingerprints = new Set<string>();
     for (const subj of Object.keys(STATIC_QUESTIONS) as SubjectKey[]) {
@@ -2112,9 +2115,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
         </div>
       )}
 
-      {/* TAB 4: QUESTIONS & BULK FILE UPLOAD */}
+      {/* TAB 4: QUESTIONS, PLAIN-TEXT MAP QUESTIONS & BULK FILE UPLOAD */}
       {tab === "questions" && (
         <div className="space-y-5">
+          {/* Plain-Text India Map Question Creator & Inline Answer Editor */}
+          <div onClick={() => setMapSpotCount(getAllMapQuestions().length)}>
+            <AdminMapQuestionPanel />
+          </div>
+
           {/* 1-Tap Duplicate Question Cleaner Card */}
           <div className="amay-card rounded-[26px] p-4 sm:p-5 border border-[#1846AA]/15 dark:border-white/10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2224,7 +2232,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
                 <span className="text-[#0B1B4D] dark:text-white font-mono-nums">
-                  Total Bank: {questionInventory.grandTotal} Qs
+                  Total Bank: {questionInventory.grandTotal} Qs + {mapSpotCount} Map Spots
                 </span>
                 <span className="text-[#1457E0] dark:text-[#5AA2FF] font-mono-nums">
                   Mixed High-Level Pool (Hard + Amay Special): {questionInventory.highLevelTotal} Qs
@@ -2306,6 +2314,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </tr>
                     );
                   })}
+                  <tr className="hover:bg-emerald-500/[0.04] dark:hover:bg-emerald-400/[0.04]">
+                    <td className="py-2.5 pr-3 font-bold text-[#0B1B4D] dark:text-white whitespace-nowrap">
+                      <Compass className="w-3.5 h-3.5 inline mr-1.5 text-emerald-600 dark:text-emerald-400" />
+                      India Map Challenge
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono-nums text-[#5A6A92] dark:text-[#93A3CC]">—</td>
+                    <td className="py-2.5 px-2 text-right font-mono-nums text-[#5A6A92] dark:text-[#93A3CC]">—</td>
+                    <td className="py-2.5 px-2 text-right font-mono-nums text-[#5A6A92] dark:text-[#93A3CC]">—</td>
+                    <td className="py-2.5 px-2 text-right font-mono-nums text-[#5A6A92] dark:text-[#93A3CC]">—</td>
+                    <td className="py-2.5 px-2 text-right font-mono-nums font-extrabold text-emerald-700 dark:text-emerald-300">
+                      {mapSpotCount}
+                    </td>
+                    <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Interactive
+                      </span>
+                    </td>
+                  </tr>
                   <tr className="border-t-2 border-[#1846AA]/20 dark:border-white/15 bg-[#1457E0]/[0.05] dark:bg-white/[0.04] font-extrabold text-[#0B1B4D] dark:text-white">
                     <td className="py-2.5 pr-3">Normal Mixed Quiz (All Subjects)</td>
                     <td className="py-2.5 px-2 text-right font-mono-nums">{questionInventory.modeTotals[0]}</td>
@@ -3033,7 +3060,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <Users className="w-5 h-5 text-[#1457E0] dark:text-[#5AA2FF] shrink-0 mt-0.5" />
                   <div>
                     <strong className="block text-sm font-extrabold text-[#0B1B4D] dark:text-white">
-                      1. Send to All ({candidates.length})
+1. Send to All ({candidates.length})
                     </strong>
                     <span className="block text-[11px] text-[#5A6A92] dark:text-[#93A3CC]">
                       Broadcast to every student
@@ -3053,7 +3080,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <User className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div>
                     <strong className="block text-sm font-extrabold text-[#0B1B4D] dark:text-white">
-                      2. Particular Candidate
+2. Particular Candidate
                     </strong>
                     <span className="block text-[11px] text-[#5A6A92] dark:text-[#93A3CC]">
                       Send private notice to 1 person
