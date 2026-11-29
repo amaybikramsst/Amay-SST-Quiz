@@ -7,6 +7,7 @@ import { GateView } from "./components/GateView";
 import { Header, type AppRoute } from "./components/Header";
 import { HomeView } from "./components/HomeView";
 import { LaunchSplash } from "./components/LaunchSplash";
+import { MapQuizView } from "./components/MapQuizView";
 import { NotificationInboxModal, NotificationPopupModal } from "./components/NotificationModal";
 import { ProfileView } from "./components/ProfileView";
 import { PWAInstallModal } from "./components/PWAInstallModal";
@@ -121,6 +122,7 @@ export default function App() {
     return p.name && p.username && p.password ? "home" : "gate";
   });
   const [showLaunchSplash, setShowLaunchSplash] = useState<boolean>(() => !isSecretAdminUrl());
+  const [isMapQuizOpen, setIsMapQuizOpen] = useState(false);
 
   const [mergedBank, setMergedBank] = useState<Record<SubjectKey, RawQuestion[]>>(() =>
     mergeDynamicQuestions([])
@@ -191,6 +193,7 @@ export default function App() {
       showNotifInbox ||
       showInstallModal ||
       showBadgeModal ||
+      isMapQuizOpen ||
       view === "quiz" ||
       view === "gate" ||
       view === "admin"
@@ -198,7 +201,7 @@ export default function App() {
       return null;
     }
     return myNotifications.find((n) => !seenNotifIds.includes(n.id)) || null;
-  }, [hasCompleteAccount, impersonated, myNotifications, seenNotifIds, showBadgeModal, showInstallModal, showLaunchSplash, showNotifInbox, view]);
+  }, [hasCompleteAccount, impersonated, isMapQuizOpen, myNotifications, seenNotifIds, showBadgeModal, showInstallModal, showLaunchSplash, showNotifInbox, view]);
 
   const markNotifsSeen = useCallback(
     (ids: string[]) => {
@@ -287,6 +290,7 @@ export default function App() {
   useEffect(() => {
     if (
       isInstalled ||
+      isMapQuizOpen ||
       view === "admin" ||
       view === "quiz" ||
       view === "gate" ||
@@ -310,7 +314,7 @@ export default function App() {
     }, 6000);
 
     return () => window.clearTimeout(timer);
-  }, [hasCompleteAccount, impersonated, isInstalled, view]);
+  }, [hasCompleteAccount, impersonated, isInstalled, isMapQuizOpen, view]);
 
   const handleInstallClick = useCallback(async () => {
     recordTap("Install App", "Tapped Install App button", view);
@@ -727,6 +731,82 @@ export default function App() {
     [flushQueue, impersonated, recordTap]
   );
 
+  const handleCompleteMapRound = useCallback(
+    (summary: { correctCount: number; totalCount: number; xpDelta: number }) => {
+      const prevXp = impersonated ? impersonated.profile.xp : loadProfile().xp;
+      const nextXpEst = Math.max(0, prevXp + summary.xpDelta);
+      const reachedMilestone = getCrossedXpMilestone(prevXp, nextXpEst);
+
+      if (reachedMilestone !== null) {
+        playMilestoneSound();
+        launchMilestoneConfetti(reachedMilestone);
+      } else {
+        playQuizCompleteSound(summary.correctCount, Math.max(0, summary.totalCount - summary.correctCount));
+      }
+
+      recordTap(
+        "Finish Map Quiz",
+        `MAP · ${summary.correctCount}/${summary.totalCount} right (${summary.xpDelta >= 0 ? "+" : ""}${summary.xpDelta} XP)`,
+        "map"
+      );
+
+      if (impersonated) {
+        setImpersonated((prev) => {
+          if (!prev) return prev;
+          const today = todayIST(0);
+          const prevTodayXp = prev.profile.td?.d === today ? prev.profile.td.xp : 0;
+          return {
+            ...prev,
+            profile: {
+              ...prev.profile,
+              xp: Math.max(0, prev.profile.xp + summary.xpDelta),
+              quizzes: prev.profile.quizzes + 1,
+              perfect:
+                prev.profile.perfect +
+                (summary.totalCount > 0 && summary.correctCount === summary.totalCount ? 1 : 0),
+              td: { d: today, xp: Math.max(0, prevTodayXp + summary.xpDelta) },
+            },
+          };
+        });
+      } else {
+        setProfile((prev) => {
+          const today = todayIST(0);
+          const yesterday = todayIST(1);
+          const nextStreak =
+            prev.last === today ? prev.streak : prev.last === yesterday ? prev.streak + 1 : 1;
+          const prevTodayXp = prev.td?.d === today ? prev.td.xp : 0;
+          const nextXp = Math.max(0, prev.xp + summary.xpDelta);
+          const nextTodayXp = Math.max(0, prevTodayXp + summary.xpDelta);
+
+          const updated: StudentProfile = {
+            ...prev,
+            xp: nextXp,
+            streak: nextStreak,
+            last: today,
+            quizzes: prev.quizzes + 1,
+            perfect:
+              prev.perfect +
+              (summary.totalCount > 0 && summary.correctCount === summary.totalCount ? 1 : 0),
+            td: { d: today, xp: nextTodayXp },
+          };
+          saveProfile(updated);
+          return updated;
+        });
+
+        const queue = loadQueue();
+        queue.push({
+          k: "sst",
+          L: 1,
+          t: Math.max(1, summary.totalCount),
+          c: Math.max(0, summary.correctCount),
+        });
+        saveQueue(queue);
+        flushQueue();
+      }
+    },
+    [flushQueue, impersonated, recordTap]
+  );
+
   useEffect(() => {
     if (view !== "quiz" || !quiz || quiz.done) return;
     const timer = window.setInterval(() => {
@@ -750,6 +830,7 @@ export default function App() {
     }
     recordTap("Navigate", `Opened ${nextView}`, nextView);
     setQuiz(null);
+    setIsMapQuizOpen(false);
     setView(nextView);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (nextView === "rank" || nextView === "chat") {
@@ -913,6 +994,7 @@ export default function App() {
     setImpersonated(null);
     setPendingChatPeer(null);
     setQuiz(null);
+    setIsMapQuizOpen(false);
     setUnreadChatCount(0);
     setGuestId(freshId);
     setProfile(loadProfile());
@@ -951,6 +1033,7 @@ export default function App() {
       });
       setPendingChatPeer(null);
       setQuiz(null);
+      setIsMapQuizOpen(false);
       setView("home");
       window.scrollTo({ top: 0, behavior: "smooth" });
       refreshLeaderboard(true, target.guestUuid);
@@ -1121,6 +1204,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const openMapQuiz = () => {
+    if (!impersonated && !hasCompleteAccount) {
+      setView("gate");
+      return;
+    }
+    recordTap("Start Map Quiz", "Opened India Map Challenge", "map");
+    setPreQuizRank(myEffectiveRank);
+    setIsMapQuizOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const startQuiz = (k = configKey, L = configLevel, N = configLength) => {
     if (!impersonated && !hasCompleteAccount) {
       setView("gate");
@@ -1155,7 +1249,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Start 20-Second Rapid Fire Blitz (Science, SST, English & GK only)
   const startBlitzQuiz = () => {
     if (!impersonated && !hasCompleteAccount) {
       setView("gate");
@@ -1184,7 +1277,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Accept 1v1 Battle Challenge
   const acceptBattleChallenge = () => {
     if (!pendingBattle) return;
     if (!impersonated && !hasCompleteAccount) {
@@ -1220,7 +1312,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Blitz instant answer handler (+2s right, -2s wrong)
   const handleBlitzAnswer = (optIdx: number) => {
     if (!quiz || quiz.done || quiz.mode !== "blitz") return;
     const currentQ = quiz.qs[quiz.i];
@@ -1311,11 +1402,12 @@ export default function App() {
 
   const mustCompleteGate = view !== "admin" && !impersonated && !hasCompleteAccount;
   const effectiveView: AppRoute = mustCompleteGate ? "gate" : view;
-  const hideHeader = effectiveView === "quiz" || effectiveView === "admin";
+  const hideHeader = effectiveView === "quiz" || effectiveView === "admin" || isMapQuizOpen;
   const hideNav =
     effectiveView === "quiz" ||
     effectiveView === "gate" ||
-    effectiveView === "admin";
+    effectiveView === "admin" ||
+    isMapQuizOpen;
 
   const recentClimb =
     quiz?.done && preQuizRank !== null && myEffectiveRank < preQuizRank
@@ -1342,6 +1434,7 @@ export default function App() {
                 setImpersonated(null);
                 setPendingChatPeer(null);
                 setQuiz(null);
+                setIsMapQuizOpen(false);
                 setView("admin");
                 refreshLeaderboard(true, guestId);
               }}
@@ -1383,183 +1476,199 @@ export default function App() {
             effectiveView === "admin" ? "max-w-5xl pb-12" : `max-w-[560px] ${hideNav ? "pb-10" : "pb-32"}`
           }`}
         >
-          {effectiveView === "gate" && (
-            <GateView
-              existingAccount={
-                profile.name ? { name: profile.name, xp: profile.xp, nameAt: profile.nameAt } : null
-              }
-              showInstallBanner={!isInstalled}
-              onInstallClick={handleInstallClick}
-              isInAppBrowser={isInAppBrowser}
-              externalBrowserUrl={externalBrowserUrl}
-              onRegister={handleRegister}
-              onClaimExisting={handleClaimExistingCredentials}
-              onLogin={handleLogin}
-            />
-          )}
-
-          {effectiveView === "home" && (
-            <HomeView
-              profile={effectiveProfile}
-              allTimeEntries={allTimeEntries}
-              todayEntries={todayEntries}
-              latestVideo={latestVideo}
-              isLoadingRanks={livePlayers.length === 0}
-              todayRankClimb={recentClimb}
-              pendingBattle={pendingBattle}
-              onAcceptBattle={acceptBattleChallenge}
-              onDismissBattle={() => setPendingBattle(null)}
-              onStartNormalQuiz={() => openSubjectConfig("mix")}
-              onStartBlitz={startBlitzQuiz}
-              onOpenSubjects={() => navigate("subs")}
-              onOpenRank={() => navigate("rank")}
-            />
-          )}
-
-          {effectiveView === "subs" && (
-            <SubjectsGridView onSelectSubject={openSubjectConfig} mergedBank={mergedBank} />
-          )}
-
-          {effectiveView === "sub" && (
-            <SubjectConfigView
-              subjectKey={configKey}
-              level={configLevel}
-              length={configLength}
-              playerRank={myEffectiveRank}
-              mergedBank={mergedBank}
-              onChangeLevel={(lvl) => {
-                setConfigLevel(lvl);
-                recordTap("Select Level", LEVELS[lvl], "sub");
-              }}
-              onChangeLength={(len) => {
-                setConfigLength(len);
-                recordTap("Select Length", `${len} questions`, "sub");
-              }}
-              onBack={() => navigate(configKey === "mix" ? "home" : "subs")}
-              onStart={() => startQuiz()}
-            />
-          )}
-
-          {effectiveView === "quiz" && quiz && (
-            <QuizView
-              quiz={quiz}
-              profile={effectiveProfile}
-              rankChange={
-                quiz.done && recentClimb > 0 && preQuizRank !== null
-                  ? {
-                      prevRank: preQuizRank,
-                      newRank: myEffectiveRank,
-                      climbed: recentClimb,
-                    }
-                  : null
-              }
-              onSelectOption={(optIdx) => {
-                playSelectTapSound();
-                recordTap(
-                  "Answer Tap",
-                  optIdx === undefined ? `Q${quiz.i + 1}: cleared choice` : `Q${quiz.i + 1}: tapped ${"ABCD"[optIdx]}`,
-                  "quiz"
-                );
-                setQuiz((prev) => {
-                  if (!prev || prev.done) return prev;
-                  const nextSel = [...prev.sel];
-                  nextSel[prev.i] = optIdx;
-                  return { ...prev, sel: nextSel };
-                });
-              }}
-              onBlitzAnswer={handleBlitzAnswer}
-              onGoToQuestion={(idx) =>
-                setQuiz((prev) => {
-                  if (!prev || prev.done) return prev;
-                  const bounded = Math.max(0, Math.min(prev.qs.length - 1, idx));
-                  return { ...prev, i: bounded };
-                })
-              }
-              onFinish={() => quiz && finishQuiz(quiz)}
-              onQuit={() => {
-                recordTap("Quit Quiz", `Left Q${quiz.i + 1}/${quiz.qs.length}`, "quiz");
-                navigate("home");
-              }}
-              onRetry={() =>
-                quiz.mode === "blitz"
-                  ? startBlitzQuiz()
-                  : quiz.mode === "battle" && quiz.battleMeta
-                    ? setQuiz({
-                        ...quiz,
-                        i: 0,
-                        sel: Array(quiz.qs.length).fill(undefined),
-                        t: 120,
-                        done: false,
-                        res: undefined,
-                        startedAtMs: Date.now(),
-                      })
-                    : startQuiz(quiz.k, quiz.L, quiz.N)
-              }
-              onChangeSetup={() => openSubjectConfig(quiz.k)}
-              onOpenRank={() => navigate("rank")}
-              onOpenBadge={() => openBadgeModal(undefined, "quiz")}
-            />
-          )}
-
-          {effectiveView === "chat" && (
-            <ChatView
-              guestId={effectiveGuestId}
-              myName={effectiveProfile.name || "Candidate"}
-              extraDirectory={botChatDirectory}
-              initialPeer={pendingChatPeer}
-              onClearInitialPeer={() => setPendingChatPeer(null)}
-              onUnreadCountChange={setUnreadChatCount}
-            />
-          )}
-
-          {effectiveView === "rank" && (
-            <RankView
-              allTimeEntries={allTimeEntries}
-              todayEntries={todayEntries}
-              onStartQuiz={() => openSubjectConfig("mix")}
-              onChatWithPlayer={(peer) => {
-                recordTap("Chat from Rank", `Opened chat with ${peer.name}`, "rank");
-                setPendingChatPeer(peer);
-                setQuiz(null);
-                setView("chat");
+          {isMapQuizOpen && effectiveView !== "gate" && effectiveView !== "admin" ? (
+            <MapQuizView
+              onExit={() => {
+                setIsMapQuizOpen(false);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
+              onCompleteRound={handleCompleteMapRound}
             />
-          )}
+          ) : (
+            <>
+              {effectiveView === "gate" && (
+                <GateView
+                  existingAccount={
+                    profile.name ? { name: profile.name, xp: profile.xp, nameAt: profile.nameAt } : null
+                  }
+                  showInstallBanner={!isInstalled}
+                  onInstallClick={handleInstallClick}
+                  isInAppBrowser={isInAppBrowser}
+                  externalBrowserUrl={externalBrowserUrl}
+                  onRegister={handleRegister}
+                  onClaimExisting={handleClaimExistingCredentials}
+                  onLogin={handleLogin}
+                />
+              )}
 
-          {effectiveView === "me" && (
-            <ProfileView
-              profile={effectiveProfile}
-              isDark={isDark}
-              onToggleTheme={handleToggleTheme}
-              onUpdateName={handleUpdateName}
-              onSetCredentials={handleSetCredentials}
-              onSignOut={handleSignOut}
-              onShareApp={() => recordTap("Share App", "Shared app link", "me")}
-              isImpersonating={Boolean(impersonated)}
-              onOpenBadge={(spec) => openBadgeModal(spec, "me")}
-            />
-          )}
+              {effectiveView === "home" && (
+                <HomeView
+                  profile={effectiveProfile}
+                  allTimeEntries={allTimeEntries}
+                  todayEntries={todayEntries}
+                  latestVideo={latestVideo}
+                  isLoadingRanks={livePlayers.length === 0}
+                  todayRankClimb={recentClimb}
+                  pendingBattle={pendingBattle}
+                  onAcceptBattle={acceptBattleChallenge}
+                  onDismissBattle={() => setPendingBattle(null)}
+                  onStartNormalQuiz={() => openSubjectConfig("mix")}
+                  onStartBlitz={startBlitzQuiz}
+                  onOpenSubjects={() => navigate("subs")}
+                  onOpenRank={() => navigate("rank")}
+                />
+              )}
 
-          {effectiveView === "admin" && (
-            <AdminView
-              onBack={() => {
-                if (window.location.hash === "#admin") {
-                  window.history.replaceState(null, "", window.location.pathname);
-                }
-                setImpersonated(null);
-                setView(hasCompleteAccount ? "home" : "gate");
-              }}
-              onQuestionsChanged={refreshDynamicQuestions}
-              onBotsChanged={(ov) => setBotOverrides(ov)}
-              onBotDailyCeilingsChanged={(c) =>
-                setBotDailyCeilings((prev) => mergeBotDailyCeilingMaps(prev, c))
-              }
-              onCandidateTodayChanged={(ov) => setCandidateTodayOverrides(ov)}
-              onLatestVideoChanged={(v) => setLatestVideo(v)}
-              onNotificationsChanged={(list) => setAllNotifications(list)}
-              onOpenCandidateId={handleOpenCandidateId}
-            />
+              {effectiveView === "subs" && (
+                <SubjectsGridView
+                  onSelectSubject={openSubjectConfig}
+                  onOpenMapQuiz={openMapQuiz}
+                  mergedBank={mergedBank}
+                />
+              )}
+
+              {effectiveView === "sub" && (
+                <SubjectConfigView
+                  subjectKey={configKey}
+                  level={configLevel}
+                  length={configLength}
+                  playerRank={myEffectiveRank}
+                  mergedBank={mergedBank}
+                  onChangeLevel={(lvl) => {
+                    setConfigLevel(lvl);
+                    recordTap("Select Level", LEVELS[lvl], "sub");
+                  }}
+                  onChangeLength={(len) => {
+                    setConfigLength(len);
+                    recordTap("Select Length", `${len} questions`, "sub");
+                  }}
+                  onBack={() => navigate(configKey === "mix" ? "home" : "subs")}
+                  onStart={() => startQuiz()}
+                />
+              )}
+
+              {effectiveView === "quiz" && quiz && (
+                <QuizView
+                  quiz={quiz}
+                  profile={effectiveProfile}
+                  rankChange={
+                    quiz.done && recentClimb > 0 && preQuizRank !== null
+                      ? {
+                          prevRank: preQuizRank,
+                          newRank: myEffectiveRank,
+                          climbed: recentClimb,
+                        }
+                      : null
+                  }
+                  onSelectOption={(optIdx) => {
+                    playSelectTapSound();
+                    recordTap(
+                      "Answer Tap",
+                      optIdx === undefined ? `Q${quiz.i + 1}: cleared choice` : `Q${quiz.i + 1}: tapped ${"ABCD"[optIdx]}`,
+                      "quiz"
+                    );
+                    setQuiz((prev) => {
+                      if (!prev || prev.done) return prev;
+                      const nextSel = [...prev.sel];
+                      nextSel[prev.i] = optIdx;
+                      return { ...prev, sel: nextSel };
+                    });
+                  }}
+                  onBlitzAnswer={handleBlitzAnswer}
+                  onGoToQuestion={(idx) =>
+                    setQuiz((prev) => {
+                      if (!prev || prev.done) return prev;
+                      const bounded = Math.max(0, Math.min(prev.qs.length - 1, idx));
+                      return { ...prev, i: bounded };
+                    })
+                  }
+                  onFinish={() => quiz && finishQuiz(quiz)}
+                  onQuit={() => {
+                    recordTap("Quit Quiz", `Left Q${quiz.i + 1}/${quiz.qs.length}`, "quiz");
+                    navigate("home");
+                  }}
+                  onRetry={() =>
+                    quiz.mode === "blitz"
+                      ? startBlitzQuiz()
+                      : quiz.mode === "battle" && quiz.battleMeta
+                        ? setQuiz({
+                            ...quiz,
+                            i: 0,
+                            sel: Array(quiz.qs.length).fill(undefined),
+                            t: 120,
+                            done: false,
+                            res: undefined,
+                            startedAtMs: Date.now(),
+                          })
+                        : startQuiz(quiz.k, quiz.L, quiz.N)
+                  }
+                  onChangeSetup={() => openSubjectConfig(quiz.k)}
+                  onOpenRank={() => navigate("rank")}
+                  onOpenBadge={() => openBadgeModal(undefined, "quiz")}
+                />
+              )}
+
+              {effectiveView === "chat" && (
+                <ChatView
+                  guestId={effectiveGuestId}
+                  myName={effectiveProfile.name || "Candidate"}
+                  extraDirectory={botChatDirectory}
+                  initialPeer={pendingChatPeer}
+                  onClearInitialPeer={() => setPendingChatPeer(null)}
+                  onUnreadCountChange={setUnreadChatCount}
+                />
+              )}
+
+              {effectiveView === "rank" && (
+                <RankView
+                  allTimeEntries={allTimeEntries}
+                  todayEntries={todayEntries}
+                  onStartQuiz={() => openSubjectConfig("mix")}
+                  onChatWithPlayer={(peer) => {
+                    recordTap("Chat from Rank", `Opened chat with ${peer.name}`, "rank");
+                    setPendingChatPeer(peer);
+                    setQuiz(null);
+                    setView("chat");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+              )}
+
+              {effectiveView === "me" && (
+                <ProfileView
+                  profile={effectiveProfile}
+                  isDark={isDark}
+                  onToggleTheme={handleToggleTheme}
+                  onUpdateName={handleUpdateName}
+                  onSetCredentials={handleSetCredentials}
+                  onSignOut={handleSignOut}
+                  onShareApp={() => recordTap("Share App", "Shared app link", "me")}
+                  isImpersonating={Boolean(impersonated)}
+                  onOpenBadge={(spec) => openBadgeModal(spec, "me")}
+                />
+              )}
+
+              {effectiveView === "admin" && (
+                <AdminView
+                  onBack={() => {
+                    if (window.location.hash === "#admin") {
+                      window.history.replaceState(null, "", window.location.pathname);
+                    }
+                    setImpersonated(null);
+                    setView(hasCompleteAccount ? "home" : "gate");
+                  }}
+                  onQuestionsChanged={refreshDynamicQuestions}
+                  onBotsChanged={(ov) => setBotOverrides(ov)}
+                  onBotDailyCeilingsChanged={(c) =>
+                    setBotDailyCeilings((prev) => mergeBotDailyCeilingMaps(prev, c))
+                  }
+                  onCandidateTodayChanged={(ov) => setCandidateTodayOverrides(ov)}
+                  onLatestVideoChanged={(v) => setLatestVideo(v)}
+                  onNotificationsChanged={(list) => setAllNotifications(list)}
+                  onOpenCandidateId={handleOpenCandidateId}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
