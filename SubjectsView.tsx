@@ -200,7 +200,7 @@ const SubjectEmblem: React.FC<{ subjectKey: QuizKey }> = ({ subjectKey }) => {
             textAnchor="middle"
             fill="currentColor"
             fontSize="20"
-            fontWeight="800"
+            fontWeight="700"
             fontFamily="'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif"
             className="amay-gentle-bob"
           >
@@ -367,15 +367,14 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Editorial Header */}
       <div className="amay-subject-enter px-1 pt-0.5 flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] sm:text-[32px] font-extrabold tracking-tight leading-none text-[#0B1B4D] dark:text-[#EAF0FF]">
+          <h1 className="font-display text-[28px] sm:text-[32px] font-bold tracking-tight leading-none text-[#0B1B4D] dark:text-[#EAF0FF]">
             Subjects
           </h1>
           <p className="text-[13px] font-medium text-[#5A6A92] dark:text-[#93A3CC] mt-1.5">
             {SUBJECT_ORDER.length} subjects ·{" "}
-            <span className="font-mono-nums font-bold text-[#1457E0] dark:text-[#5AA2FF]">
+            <span className="font-mono-nums font-semibold text-[#1457E0] dark:text-[#5AA2FF]">
               {totalQuestions.toLocaleString()}
             </span>{" "}
             questions ready
@@ -383,7 +382,6 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
         </div>
       </div>
 
-      {/* 2x3 Dual-Tone Staggered Subject Cards */}
       <div className="grid grid-cols-2 gap-3.5">
         {SUBJECT_ORDER.map((k, idx) => {
           const bank = STATIC_QUESTIONS[k];
@@ -398,16 +396,11 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
               style={{ animationDelay: `${(idx + 1) * 50}ms` }}
               className={`amay-subject-enter group relative amay-card border border-[#1846AA]/12 dark:border-white/10 ${visual.cardBorderClass} rounded-[24px] p-4 sm:p-5 text-left cursor-pointer overflow-hidden transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-[1.015] active:scale-[0.965] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0] dark:focus-visible:ring-[#5AA2FF]`}
             >
-              {/* Dual-tone signature gradient wash */}
               <div
                 className={`absolute inset-0 bg-gradient-to-br ${visual.accentGradient} opacity-75 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none`}
                 aria-hidden="true"
               />
-
-              {/* Angled glass sheen sweep on hover/focus */}
               <span className="amay-subject-sheen" aria-hidden="true" />
-
-              {/* Signature geometric watermark illustration in corner */}
               <div
                 className={`absolute -bottom-3 -right-3 ${visual.watermarkClass} opacity-[0.08] dark:opacity-[0.12] group-hover:opacity-[0.16] group-hover:scale-110 transition-all duration-300 pointer-events-none`}
                 aria-hidden="true"
@@ -415,7 +408,6 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
                 <SubjectBackdropPattern subjectKey={k} />
               </div>
 
-              {/* Card Content */}
               <div className="relative z-10 flex flex-col justify-between h-full">
                 <div className="flex items-start justify-between gap-2 mb-3.5">
                   <div
@@ -430,15 +422,15 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
                 </div>
 
                 <div>
-                  <h2 className="font-display text-[17px] sm:text-[18px] font-extrabold leading-tight tracking-tight text-[#0B1B4D] dark:text-[#EAF0FF]">
+                  <h2 className="font-display text-[17px] sm:text-[18px] font-bold leading-tight tracking-tight text-[#0B1B4D] dark:text-[#EAF0FF]">
                     {bank.n}
                   </h2>
-                  <p className="text-[11.5px] sm:text-[12px] font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate mt-1">
+                  <p className="text-[11.5px] sm:text-[12px] font-normal text-[#5A6A92] dark:text-[#93A3CC] truncate mt-1">
                     {visual.tagline}
                   </p>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-[#1846AA]/10 dark:border-white/10 flex items-center justify-between gap-1.5 text-[11px] font-bold tabular-nums">
+                <div className="mt-3 pt-2.5 border-t border-[#1846AA]/10 dark:border-white/10 flex items-center justify-between gap-1.5 text-[11px] font-semibold tabular-nums">
                   <span className={`px-2 py-0.5 rounded-full font-mono-nums ${visual.countPillClass}`}>
                     {qCount.toLocaleString()} Qs
                   </span>
@@ -455,7 +447,6 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
         })}
       </div>
 
-      {/* Full-Width Mixed Challenge Spotlight Card */}
       <button
         type="button"
         onClick={() => onSelectSubject("mix")}
@@ -473,10 +464,10 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
         </div>
 
         <div className="relative z-10 min-w-0 flex-1">
-          <h2 className="font-display text-[17px] font-extrabold leading-tight text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
+          <h2 className="font-display text-[17px] font-bold leading-tight text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
             All-Subjects Mixed Quiz
           </h2>
-          <p className="text-[12px] font-medium text-[#5A6A92] dark:text-[#93A3CC] truncate mt-0.5">
+          <p className="text-[12px] font-normal text-[#5A6A92] dark:text-[#93A3CC] truncate mt-0.5">
             Random mix across all 6 subjects · {totalQuestions.toLocaleString()} questions
           </p>
         </div>
@@ -525,7 +516,7 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
       <button
         type="button"
         onClick={onBack}
-        className="amay-card rounded-[20px] px-4 py-2.5 text-sm font-bold text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer hover:-translate-x-0.5 transition-transform"
+        className="amay-card rounded-[20px] px-4 py-2.5 text-sm font-semibold text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer hover:-translate-x-0.5 transition-transform"
       >
         ‹ Back
       </button>
@@ -535,10 +526,10 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
           <SubjectEmblem subjectKey={subjectKey} />
         </div>
         <div className="min-w-0">
-          <h1 className="font-display text-[24px] sm:text-[26px] font-extrabold tracking-tight leading-tight text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
+          <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-tight leading-tight text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
             {meta.name}
           </h1>
-          <p className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] tabular-nums">
+          <p className="text-xs font-medium text-[#5A6A92] dark:text-[#93A3CC] tabular-nums">
             {maxAvail.toLocaleString()} questions available
           </p>
         </div>
@@ -548,14 +539,14 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
         <div className="flex items-center justify-between gap-2 px-1">
           <h2 className="text-base font-bold text-[#0B1B4D] dark:text-[#EAF0FF]">Level</h2>
           {rankRule.tierLabel && (
-            <span className="text-xs font-bold text-[#1457E0] dark:text-[#5AA2FF]">
+            <span className="text-xs font-semibold text-[#1457E0] dark:text-[#5AA2FF]">
               Rank #{playerRank} · {rankRule.tierLabel}
             </span>
           )}
         </div>
 
         {rankRule.lockReason && (
-          <div className="rounded-2xl border border-[#1457E0]/20 bg-[#1457E0]/[0.06] dark:bg-[#5AA2FF]/10 px-3.5 py-2.5 text-xs font-semibold text-[#0B1B4D] dark:text-[#DCE6FF]">
+          <div className="rounded-2xl border border-[#1457E0]/20 bg-[#1457E0]/[0.06] dark:bg-[#5AA2FF]/10 px-3.5 py-2.5 text-xs font-medium text-[#0B1B4D] dark:text-[#DCE6FF]">
             {rankRule.lockReason}
           </div>
         )}
@@ -585,10 +576,23 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
                   </span>
                   {lockedByRank && <Lock className="w-3.5 h-3.5 text-[#5A6A92] shrink-0" />}
                 </div>
-                <div className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] mt-0.5 tabular-nums">
+                <div className="text-xs font-normal text-[#5A6A92] dark:text-[#93A3CC] mt-0.5 tabular-nums">
                   {lockedByRank
                     ? `Unlocked below #${playerRank && playerRank <= 50 ? 50 : 100}`
                     : `+${XP_PER_LEVEL[idx]} XP right · −${penalty} XP wrong`}
+                </div>
+                {/* #3: 4-bar visual difficulty meter */}
+                <div className="flex items-center gap-1 mt-2" aria-hidden="true">
+                  {[0, 1, 2, 3].map((barIdx) => (
+                    <span
+                      key={barIdx}
+                      className={`h-1.5 flex-1 rounded-full transition-colors ${
+                        barIdx <= idx
+                          ? "bg-[#1457E0] dark:bg-[#5AA2FF]"
+                          : "bg-[#1457E0]/15 dark:bg-white/15"
+                      }`}
+                    />
+                  ))}
                 </div>
               </button>
             );
@@ -622,7 +626,7 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
                   <div className="text-base font-bold text-[#0B1B4D] dark:text-[#EAF0FF] tabular-nums">
                     {n} questions
                   </div>
-                  <div className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] mt-0.5 tabular-nums">
+                  <div className="text-xs font-normal text-[#5A6A92] dark:text-[#93A3CC] mt-0.5 tabular-nums">
                     {disabled ? "Needs more questions" : `${mins} minutes`}
                   </div>
                 </button>
@@ -631,7 +635,7 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
         </div>
       </div>
 
-      <p className="text-xs font-semibold text-[#5A6A92] dark:text-[#93A3CC] px-1">
+      <p className="text-xs font-normal text-[#5A6A92] dark:text-[#93A3CC] px-1">
         1/4 negative marking applies to wrong answers. Unanswered (skipped) questions carry 0 penalty.
       </p>
 
@@ -639,7 +643,7 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
         <button
           type="button"
           onClick={onStart}
-          className="w-full h-14 rounded-[22px] amay-play-btn text-white font-bold text-lg flex items-center justify-center gap-2 relative cursor-pointer shadow-[0_14px_28px_-10px_rgba(20,87,224,0.9)] active:scale-[0.98] transition-transform"
+          className="w-full h-14 rounded-[22px] amay-play-btn text-white font-semibold text-lg flex items-center justify-center gap-2 relative cursor-pointer shadow-[0_14px_28px_-10px_rgba(20,87,224,0.9)] active:scale-[0.98] transition-transform"
         >
           <Play className="w-5 h-5 fill-current" />
           <span>Start quiz</span>
