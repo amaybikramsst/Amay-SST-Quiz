@@ -1155,7 +1155,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // #4: Start 20-Second Rapid Fire Blitz (Science, SST, English & GK only)
+  // Start 20-Second Rapid Fire Blitz (Science, SST, English & GK only)
   const startBlitzQuiz = () => {
     if (!impersonated && !hasCompleteAccount) {
       setView("gate");
@@ -1184,7 +1184,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // #1: Accept 1v1 Battle Challenge
+  // Accept 1v1 Battle Challenge
   const acceptBattleChallenge = () => {
     if (!pendingBattle) return;
     if (!impersonated && !hasCompleteAccount) {
@@ -1220,7 +1220,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // #4: Blitz instant answer handler (+3s every 3-in-a-row, -2s on wrong answer)
+  // Blitz instant answer handler (+2s right, -2s wrong)
   const handleBlitzAnswer = (optIdx: number) => {
     if (!quiz || quiz.done || quiz.mode !== "blitz") return;
     const currentQ = quiz.qs[quiz.i];
@@ -1317,6 +1317,11 @@ export default function App() {
     effectiveView === "gate" ||
     effectiveView === "admin";
 
+  const recentClimb =
+    quiz?.done && preQuizRank !== null && myEffectiveRank < preQuizRank
+      ? preQuizRank - myEffectiveRank
+      : 0;
+
   return (
     <div className="min-h-screen relative flex flex-col">
       {showLaunchSplash && effectiveView !== "admin" && (
@@ -1399,6 +1404,8 @@ export default function App() {
               allTimeEntries={allTimeEntries}
               todayEntries={todayEntries}
               latestVideo={latestVideo}
+              isLoadingRanks={livePlayers.length === 0}
+              todayRankClimb={recentClimb}
               pendingBattle={pendingBattle}
               onAcceptBattle={acceptBattleChallenge}
               onDismissBattle={() => setPendingBattle(null)}
@@ -1438,11 +1445,11 @@ export default function App() {
               quiz={quiz}
               profile={effectiveProfile}
               rankChange={
-                quiz.done && preQuizRank !== null && myEffectiveRank < preQuizRank
+                quiz.done && recentClimb > 0 && preQuizRank !== null
                   ? {
                       prevRank: preQuizRank,
                       newRank: myEffectiveRank,
-                      climbed: preQuizRank - myEffectiveRank,
+                      climbed: recentClimb,
                     }
                   : null
               }
