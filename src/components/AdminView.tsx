@@ -811,8 +811,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       "subject,level,question,option_a,option_b,option_c,option_d,answer,explanation",
       'sst,1,"Who was the first President of India?","Dr. Rajendra Prasad","Jawaharlal Nehru","Sardar Patel","B.R. Ambedkar",A,"Dr. Rajendra Prasad took office in 1950."',
       'sci,0,"What is the chemical symbol of water?","H2O","CO2","O2","NaCl",A,"Water is made of 2 hydrogen and 1 oxygen atoms."',
-    ].join("
-");
+    ].join("\n");
     const blob = new Blob([sample], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

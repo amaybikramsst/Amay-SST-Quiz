@@ -1,10 +1,14 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pointer, select } from "d3-selection";
+import "d3-transition";
+import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import {
   CheckCircle2,
   ChevronRight,
   Compass,
   HelpCircle,
   MapPin,
+  Move,
   RotateCcw,
   Target,
   X,
@@ -12,6 +16,13 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import {
+  INDIA_INTERNAL_BORDERS_PATH,
+  INDIA_MAP_VIEWBOX_H,
+  INDIA_MAP_VIEWBOX_W,
+  INDIA_OUTER_BORDER_PATH,
+  INDIA_POLITICAL_STATES,
+} from "../lib/indiaPoliticalMap";
 import {
   evaluateMapTap,
   getAllMapQuestions,
@@ -38,8 +49,18 @@ interface RecordedAttempt {
   xpEarned: number;
 }
 
-const INDIA_OUTLINE_PATH =
-  "M 45 7 L 52 9 L 56 14 L 53 20 L 58 24 L 64 23 L 68 27 L 64 32 L 70 35 L 77 35 L 84 33 L 91 36 L 89 41 L 82 43 L 78 48 L 76 54 L 71 57 L 67 62 L 62 69 L 57 78 L 52 88 L 48 94 L 45 87 L 41 79 L 36 72 L 31 65 L 24 61 L 17 58 L 14 52 L 18 46 L 15 40 L 19 34 L 26 31 L 32 25 L 36 18 L 40 12 Z";
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 6;
+const ZOOM_STEP_FACTOR = 1.5;
+const PAN_STEP_SVG_UNITS = 12;
+
+const POLITICAL_STATE_FILLS = [
+  "fill-[#E8F2FF] dark:fill-[#16274D]",
+  "fill-[#F4F8FF] dark:fill-[#1A2F5C]",
+  "fill-[#DDEBFD] dark:fill-[#132245]",
+  "fill-[#EDF5FF] dark:fill-[#1E3566]",
+  "fill-[#E2EEFD] dark:fill-[#182B54]",
+];
 
 export const MapQuizView: React.FC<MapQuizViewProps> = ({
   onExit,
@@ -61,28 +82,156 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     xpEarned: number;
   } | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [zoom, setZoom] = useState<number>(1);
+  const [transform, setTransform] = useState<ZoomTransform>(() => zoomIdentity);
+  const [isPanning, setIsPanning] = useState(false);
   const [attempts, setAttempts] = useState<RecordedAttempt[]>([]);
   const [finished, setFinished] = useState(false);
 
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const zoomBehaviorRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const zoomTransformRef = useRef<ZoomTransform>(zoomIdentity);
+  const gestureStartTransformRef = useRef<ZoomTransform>(zoomIdentity);
+  const suppressNextClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const currentQuestion = deck[index];
+  const hasActiveMap = !finished && Boolean(currentQuestion);
 
-  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    if (!hasActiveMap) return;
+    const svgEl = svgRef.current;
+    if (!svgEl) return;
+
+    const behavior = zoom<SVGSVGElement, unknown>()
+      .scaleExtent([MIN_ZOOM, MAX_ZOOM])
+      .extent([
+        [0, 0],
+        [INDIA_MAP_VIEWBOX_W, INDIA_MAP_VIEWBOX_H],
+      ])
+      .translateExtent([
+        [-10, -10],
+        [INDIA_MAP_VIEWBOX_W + 10, INDIA_MAP_VIEWBOX_H + 10],
+      ])
+      .clickDistance(6)
+      .on("start", (event) => {
+        gestureStartTransformRef.current = event.transform;
+        const srcType = event.sourceEvent?.type as string | undefined;
+        if (srcType === "mousedown" || srcType === "touchstart" || srcType === "pointerdown") {
+          setIsPanning(true);
+        }
+      })
+      .on("zoom", (event) => {
+        const nextTransform: ZoomTransform = event.transform;
+        zoomTransformRef.current = nextTransform;
+        setTransform(nextTransform);
+
+        const srcType = event.sourceEvent?.type as string | undefined;
+        if (srcType && srcType !== "wheel") {
+          const start = gestureStartTransformRef.current;
+          const moved =
+            Math.abs(nextTransform.k - start.k) > 0.002 ||
+            Math.abs(nextTransform.x - start.x) > 0.25 ||
+            Math.abs(nextTransform.y - start.y) > 0.25;
+          if (moved) {
+            suppressNextClickRef.current = true;
+          }
+        }
+      })
+      .on("end", () => {
+        setIsPanning(false);
+        if (suppressNextClickRef.current) {
+          if (suppressTimerRef.current !== null) {
+            window.clearTimeout(suppressTimerRef.current);
+          }
+          suppressTimerRef.current = window.setTimeout(() => {
+            suppressNextClickRef.current = false;
+            suppressTimerRef.current = null;
+          }, 80);
+        }
+      });
+
+    zoomBehaviorRef.current = behavior;
+
+    const selection = select(svgEl);
+    selection.call(behavior).on("dblclick.zoom", null);
+    selection.call(behavior.transform, zoomTransformRef.current);
+
+    return () => {
+      selection.interrupt().on(".zoom", null);
+      zoomBehaviorRef.current = null;
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+    };
+  }, [hasActiveMap]);
+
+  const handleZoomIn = useCallback(() => {
+    const svgEl = svgRef.current;
+    const behavior = zoomBehaviorRef.current;
+    if (!svgEl || !behavior) return;
+    select(svgEl).transition().duration(220).call(behavior.scaleBy, ZOOM_STEP_FACTOR);
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    const svgEl = svgRef.current;
+    const behavior = zoomBehaviorRef.current;
+    if (!svgEl || !behavior) return;
+    select(svgEl).transition().duration(220).call(behavior.scaleBy, 1 / ZOOM_STEP_FACTOR);
+  }, []);
+
+  const handleResetZoom = useCallback((animated = true) => {
+    const svgEl = svgRef.current;
+    const behavior = zoomBehaviorRef.current;
+    if (!svgEl || !behavior) {
+      zoomTransformRef.current = zoomIdentity;
+      setTransform(zoomIdentity);
+      return;
+    }
+    if (animated) {
+      select(svgEl).transition().duration(240).call(behavior.transform, zoomIdentity);
+    } else {
+      select(svgEl).call(behavior.transform, zoomIdentity);
+    }
+  }, []);
+
+  const handlePanBy = useCallback((dx: number, dy: number) => {
+    const svgEl = svgRef.current;
+    const behavior = zoomBehaviorRef.current;
+    if (!svgEl || !behavior) return;
+    select(svgEl).transition().duration(180).call(behavior.translateBy, dx, dy);
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!e.isPrimary) return;
+    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleMapClick = (e: React.MouseEvent<SVGSVGElement>) => {
     if (finished || !currentQuestion || currentResult) return;
-    const el = mapContainerRef.current;
-    if (!el) return;
+    if (suppressNextClickRef.current) return;
 
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (pointerDownPosRef.current) {
+      const dx = e.clientX - pointerDownPosRef.current.x;
+      const dy = e.clientY - pointerDownPosRef.current.y;
+      pointerDownPosRef.current = null;
+      if (Math.hypot(dx, dy) > 6) return;
+    }
 
-    const rawXPct = ((e.clientX - rect.left) / rect.width) * 100;
-    const rawYPct = ((e.clientY - rect.top) / rect.height) * 100;
+    const svgEl = svgRef.current;
+    if (!svgEl) return;
+
+    const [svgX, svgY] = pointer(e.nativeEvent, svgEl);
+    if (!Number.isFinite(svgX) || !Number.isFinite(svgY)) return;
+
+    const [mapX, mapY] = zoomTransformRef.current.invert([svgX, svgY]);
+    const rawXPct = (mapX / INDIA_MAP_VIEWBOX_W) * 100;
+    const rawYPct = (mapY / INDIA_MAP_VIEWBOX_H) * 100;
     const xPct = Math.max(2, Math.min(98, Number(rawXPct.toFixed(1))));
     const yPct = Math.max(2, Math.min(98, Number(rawYPct.toFixed(1))));
 
-    const aspect = rect.width / rect.height;
+    const aspect = INDIA_MAP_VIEWBOX_W / INDIA_MAP_VIEWBOX_H;
     const evalRes = evaluateMapTap(xPct, yPct, currentQuestion, aspect);
     const baseReward = 15 + currentQuestion.difficulty * 5;
     const xpEarned = evalRes.isHit ? baseReward : -4;
@@ -112,11 +261,13 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     setTapCoords(null);
     setCurrentResult(null);
     setShowHint(false);
-    setZoom(1);
 
     if (index + 1 < deck.length) {
+      handleResetZoom(true);
       setIndex((prev) => prev + 1);
     } else {
+      zoomTransformRef.current = zoomIdentity;
+      setTransform(zoomIdentity);
       setFinished(true);
       const totalXp = attempts.reduce((acc, item) => acc + item.xpEarned, 0);
       const hits = attempts.filter((item) => item.result.isHit).length;
@@ -213,6 +364,40 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     );
   }
 
+  const zoomLevel = transform.k;
+  const isTransformed =
+    zoomLevel > MIN_ZOOM + 0.01 || Math.abs(transform.x) > 0.5 || Math.abs(transform.y) > 0.5;
+  const strokeScale = 1 / Math.sqrt(zoomLevel);
+
+  const transformedTapScreenPct = tapCoords
+    ? (() => {
+        const [sx, sy] = transform.apply([
+          tapCoords.x,
+          (tapCoords.y / 100) * INDIA_MAP_VIEWBOX_H,
+        ]);
+        return {
+          leftPct: (sx / INDIA_MAP_VIEWBOX_W) * 100,
+          topPct: (sy / INDIA_MAP_VIEWBOX_H) * 100,
+        };
+      })()
+    : null;
+
+  const transformedLabelScreenPct = currentResult
+    ? (() => {
+        const targetSvgY = (currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H;
+        const [sx, sy] = transform.apply([
+          currentQuestion.xPct,
+          targetSvgY - currentQuestion.radiusPct,
+        ]);
+        const rawLeft = (sx / INDIA_MAP_VIEWBOX_W) * 100;
+        const rawTop = (sy / INDIA_MAP_VIEWBOX_H) * 100;
+        return {
+          leftPct: zoomLevel <= 1.05 ? Math.min(80, Math.max(20, rawLeft)) : rawLeft,
+          topPct: zoomLevel <= 1.05 ? Math.max(10, rawTop) : rawTop,
+        };
+      })()
+    : null;
+
   return (
     <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
@@ -235,28 +420,31 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
-            disabled={zoom <= 1}
+            onClick={handleZoomOut}
+            disabled={zoomLevel <= MIN_ZOOM + 0.01}
             aria-label="Zoom out map"
-            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer"
+            title="Zoom out (-)"
+            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2, Number((z + 0.5).toFixed(1))))}
-            disabled={zoom >= 2}
+            onClick={handleZoomIn}
+            disabled={zoomLevel >= MAX_ZOOM - 0.01}
             aria-label="Zoom in map"
-            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer"
+            title="Zoom in (+)"
+            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
-          {zoom > 1 && (
+          {isTransformed && (
             <button
               type="button"
-              onClick={() => setZoom(1)}
-              aria-label="Reset map zoom"
-              className="amay-card rounded-[12px] p-2 text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer"
+              onClick={() => handleResetZoom(true)}
+              aria-label="Reset map zoom and position"
+              title="Reset view (0)"
+              className="amay-card rounded-[12px] p-2 text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer active:scale-95 transition"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -294,115 +482,247 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
 
       <div className="amay-card rounded-[28px] p-3 border border-[#1846AA]/15 dark:border-white/10 overflow-hidden">
         <div
-          ref={mapContainerRef}
-          onClick={handleMapClick}
-          role="button"
+          role="application"
           tabIndex={0}
-          aria-label="Interactive map of India. Tap on the requested location."
+          aria-label="Interactive political map of India. Scroll or pinch to zoom, drag to pan, and tap on the requested location."
           onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
+            if (e.key === "+" || e.key === "=") {
               e.preventDefault();
+              handleZoomIn();
+            } else if (e.key === "-" || e.key === "_") {
+              e.preventDefault();
+              handleZoomOut();
+            } else if (e.key === "0") {
+              e.preventDefault();
+              handleResetZoom(true);
+            } else if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              handlePanBy(PAN_STEP_SVG_UNITS / zoomLevel, 0);
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              handlePanBy(-PAN_STEP_SVG_UNITS / zoomLevel, 0);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              handlePanBy(0, PAN_STEP_SVG_UNITS / zoomLevel);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              handlePanBy(0, -PAN_STEP_SVG_UNITS / zoomLevel);
             }
           }}
-          className="relative w-full aspect-[4/4.3] rounded-[20px] bg-gradient-to-b from-sky-100/70 via-blue-50/50 to-indigo-100/50 dark:from-[#0C1936] dark:via-[#091328] dark:to-[#070E1F] overflow-hidden cursor-crosshair select-none touch-manipulation"
+          className="relative w-full aspect-[100/112] rounded-[20px] bg-gradient-to-b from-[#D5E9FC] via-[#C6E1FA] to-[#B7D8F8] dark:from-[#0A1733] dark:via-[#08132B] dark:to-[#070F22] overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0]"
         >
-          <div
-            className="w-full h-full transition-transform duration-200 origin-center"
-            style={{ transform: `scale(${zoom})` }}
+          <svg
+            ref={svgRef}
+            onPointerDown={handlePointerDown}
+            onClick={handleMapClick}
+            viewBox={`0 0 ${INDIA_MAP_VIEWBOX_W} ${INDIA_MAP_VIEWBOX_H}`}
+            preserveAspectRatio="xMidYMid meet"
+            className={`w-full h-full block touch-none ${
+              isPanning
+                ? "cursor-grabbing"
+                : currentResult
+                  ? "cursor-grab"
+                  : "cursor-crosshair"
+            }`}
           >
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="w-full h-full"
-              aria-hidden="true"
-            >
-              <line x1="25" y1="0" x2="25" y2="100" stroke="currentColor" strokeWidth="0.25" className="text-[#1457E0]/15 dark:text-white/10" />
-              <line x1="50" y1="0" x2="50" y2="100" stroke="currentColor" strokeWidth="0.25" className="text-[#1457E0]/15 dark:text-white/10" />
-              <line x1="75" y1="0" x2="75" y2="100" stroke="currentColor" strokeWidth="0.25" className="text-[#1457E0]/15 dark:text-white/10" />
-              <line x1="0" y1="25" x2="100" y2="25" stroke="currentColor" strokeWidth="0.25" className="text-[#1457E0]/15 dark:text-white/10" />
-              <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" strokeWidth="0.35" strokeDasharray="1.5 1.5" className="text-[#1457E0]/25 dark:text-white/15" />
-              <line x1="0" y1="75" x2="100" y2="75" stroke="currentColor" strokeWidth="0.25" className="text-[#1457E0]/15 dark:text-white/10" />
-
-              <path
-                d={INDIA_OUTLINE_PATH}
-                className="fill-[#1457E0]/12 dark:fill-[#5AA2FF]/14 stroke-[#1457E0]/55 dark:stroke-[#5AA2FF]/65"
-                strokeWidth="0.85"
-                strokeLinejoin="round"
+            <g transform={transform.toString()}>
+              {/* Subtle geographic graticule */}
+              <line
+                x1="25"
+                y1="0"
+                x2="25"
+                y2={INDIA_MAP_VIEWBOX_H}
+                stroke="currentColor"
+                strokeWidth={0.2 * strokeScale}
+                className="text-[#1457E0]/12 dark:text-white/10"
+              />
+              <line
+                x1="50"
+                y1="0"
+                x2="50"
+                y2={INDIA_MAP_VIEWBOX_H}
+                stroke="currentColor"
+                strokeWidth={0.2 * strokeScale}
+                className="text-[#1457E0]/12 dark:text-white/10"
+              />
+              <line
+                x1="75"
+                y1="0"
+                x2="75"
+                y2={INDIA_MAP_VIEWBOX_H}
+                stroke="currentColor"
+                strokeWidth={0.2 * strokeScale}
+                className="text-[#1457E0]/12 dark:text-white/10"
+              />
+              <line
+                x1="0"
+                y1="28"
+                x2="100"
+                y2="28"
+                stroke="currentColor"
+                strokeWidth={0.2 * strokeScale}
+                className="text-[#1457E0]/12 dark:text-white/10"
+              />
+              <line
+                x1="0"
+                y1="56"
+                x2="100"
+                y2="56"
+                stroke="currentColor"
+                strokeWidth={0.25 * strokeScale}
+                strokeDasharray={`${1.4 * strokeScale} ${1.4 * strokeScale}`}
+                className="text-[#1457E0]/18 dark:text-white/12"
+              />
+              <line
+                x1="0"
+                y1="84"
+                x2="100"
+                y2="84"
+                stroke="currentColor"
+                strokeWidth={0.2 * strokeScale}
+                className="text-[#1457E0]/12 dark:text-white/10"
               />
 
-              <line x1="20" y1="45" x2="78" y2="45" className="stroke-[#1457E0]/20 dark:stroke-white/15" strokeWidth="0.45" strokeDasharray="1.2 1.2" />
-              <line x1="34" y1="54" x2="66" y2="54" className="stroke-[#1457E0]/20 dark:stroke-white/15" strokeWidth="0.45" strokeDasharray="1.2 1.2" />
-              <line x1="50" y1="18" x2="50" y2="85" className="stroke-[#1457E0]/18 dark:stroke-white/12" strokeWidth="0.45" strokeDasharray="1.2 1.2" />
+              {/* Water body labels */}
+              <text
+                x="6"
+                y="79"
+                fontSize="2.2"
+                fontWeight="700"
+                letterSpacing="0.35"
+                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+              >
+                ARABIAN SEA
+              </text>
+              <text
+                x="58"
+                y="79"
+                fontSize="2.2"
+                fontWeight="700"
+                letterSpacing="0.35"
+                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+              >
+                BAY OF BENGAL
+              </text>
+              <text
+                x="32"
+                y="108.5"
+                fontSize="2.2"
+                fontWeight="700"
+                letterSpacing="0.4"
+                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+              >
+                INDIAN OCEAN
+              </text>
+
+              {/* Official Indian Political States & Union Territories (complete J&K and Ladakh) */}
+              {INDIA_POLITICAL_STATES.map((st, idx) => (
+                <path
+                  key={st.name}
+                  d={st.d}
+                  className={`${POLITICAL_STATE_FILLS[idx % POLITICAL_STATE_FILLS.length]} hover:fill-[#CFE5FF] dark:hover:fill-[#22407A] transition-colors duration-150`}
+                />
+              ))}
+
+              {/* Crisp internal state boundaries */}
+              <path
+                d={INDIA_INTERNAL_BORDERS_PATH}
+                fill="none"
+                strokeWidth={0.28 * strokeScale}
+                strokeLinejoin="round"
+                className="stroke-[#1457E0]/45 dark:stroke-[#7BB8FF]/45 pointer-events-none"
+              />
+
+              {/* Bold official international & coastal border of India */}
+              <path
+                d={INDIA_OUTER_BORDER_PATH}
+                fill="none"
+                strokeWidth={0.55 * strokeScale}
+                strokeLinejoin="round"
+                className="stroke-[#0B3AA4] dark:stroke-[#5AA2FF] pointer-events-none"
+              />
 
               {currentResult && (
                 <>
                   {tapCoords && (
                     <line
                       x1={tapCoords.x}
-                      y1={tapCoords.y}
+                      y1={(tapCoords.y / 100) * INDIA_MAP_VIEWBOX_H}
                       x2={currentQuestion.xPct}
-                      y2={currentQuestion.yPct}
+                      y2={(currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H}
                       stroke={currentResult.result.isHit ? "#10B981" : "#F43F5E"}
-                      strokeWidth="0.7"
-                      strokeDasharray="1.4 1.2"
+                      strokeWidth={0.7 * strokeScale}
+                      strokeDasharray={`${1.4 * strokeScale} ${1.2 * strokeScale}`}
                     />
                   )}
                   <circle
                     cx={currentQuestion.xPct}
-                    cy={currentQuestion.yPct}
+                    cy={(currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H}
                     r={currentQuestion.radiusPct}
-                    className="fill-emerald-500/20 stroke-emerald-600 dark:stroke-emerald-400"
-                    strokeWidth="0.9"
+                    className="fill-emerald-500/20 stroke-emerald-600 dark:stroke-emerald-400 pointer-events-none"
+                    strokeWidth={0.85 * strokeScale}
                   />
                   <circle
                     cx={currentQuestion.xPct}
-                    cy={currentQuestion.yPct}
-                    r="1.4"
-                    className="fill-emerald-600 dark:fill-emerald-400"
+                    cy={(currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H}
+                    r={1.35 / Math.pow(zoomLevel, 0.65)}
+                    className="fill-emerald-600 dark:fill-emerald-400 pointer-events-none"
                   />
                 </>
               )}
-            </svg>
+            </g>
+          </svg>
 
-            {tapCoords && (
-              <div
-                style={{ left: `${tapCoords.x}%`, top: `${tapCoords.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 flex flex-col items-center"
+          {transformedTapScreenPct && (
+            <div
+              style={{
+                left: `${transformedTapScreenPct.leftPct}%`,
+                top: `${transformedTapScreenPct.topPct}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 flex flex-col items-center"
+            >
+              <span
+                className={`w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white ${
+                  currentResult?.result.isHit
+                    ? "bg-emerald-500 text-white"
+                    : "bg-rose-500 text-white"
+                }`}
               >
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white ${
-                    currentResult?.result.isHit ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
-                  }`}
-                >
-                  <MapPin className="w-4 h-4" />
-                </span>
-              </div>
-            )}
-
-            {currentResult && (
-              <div
-                style={{
-                  left: `${Math.min(78, Math.max(22, currentQuestion.xPct))}%`,
-                  top: `${Math.max(8, currentQuestion.yPct - currentQuestion.radiusPct - 4)}%`,
-                }}
-                className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-20 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold whitespace-nowrap shadow-xs"
-              >
-                {currentQuestion.targetLabel}
-              </div>
-            )}
-          </div>
-
-          {!currentResult && (
-            <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between text-[11px] font-medium text-[#5A6A92] dark:text-[#93A3CC] pointer-events-none">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/85 dark:bg-[#0B142C]/85 backdrop-blur-xs">
-                <Target className="w-3 h-3 text-[#1457E0] dark:text-[#5AA2FF]" />
-                Tap the map to drop your pin
-              </span>
-              <span className="font-mono-nums px-2 py-0.5 rounded-full bg-white/85 dark:bg-[#0B142C]/85">
-                {zoom.toFixed(1)}x
+                <MapPin className="w-4 h-4" />
               </span>
             </div>
           )}
+
+          {transformedLabelScreenPct && currentResult && (
+            <div
+              style={{
+                left: `${transformedLabelScreenPct.leftPct}%`,
+                top: `${transformedLabelScreenPct.topPct}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-full -mt-1.5 pointer-events-none z-20 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold whitespace-nowrap shadow-xs"
+            >
+              {currentQuestion.targetLabel}
+            </div>
+          )}
+
+          <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-[11px] font-medium text-[#5A6A92] dark:text-[#93A3CC] pointer-events-none">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/85 dark:bg-[#0B142C]/85 backdrop-blur-xs">
+              {currentResult ? (
+                <>
+                  <Move className="w-3 h-3 text-[#1457E0] dark:text-[#5AA2FF]" />
+                  Drag or pinch to explore
+                </>
+              ) : (
+                <>
+                  <Target className="w-3 h-3 text-[#1457E0] dark:text-[#5AA2FF]" />
+                  Tap to pin · Pinch or drag to explore
+                </>
+              )}
+            </span>
+            <span className="font-mono-nums px-2 py-0.5 rounded-full bg-white/85 dark:bg-[#0B142C]/85 backdrop-blur-xs shrink-0">
+              {zoomLevel.toFixed(1)}x
+            </span>
+          </div>
         </div>
       </div>
 

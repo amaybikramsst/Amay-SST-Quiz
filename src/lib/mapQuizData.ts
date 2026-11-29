@@ -62,8 +62,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "thar_desert",
     label: "Thar Desert",
-    xPct: 27.5,
-    yPct: 42.5,
+    xPct: 13.4,
+    yPct: 37.2,
     radiusPct: 9.5,
     aliases: ["thar", "great indian desert", "desert", "marusthali"],
     explanation: "The Thar Desert lies mainly in western Rajasthan, northwest of the Aravalli Range.",
@@ -71,8 +71,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "rajasthan",
     label: "Rajasthan",
-    xPct: 32,
-    yPct: 41,
+    xPct: 21.9,
+    yPct: 37.8,
     radiusPct: 10.5,
     aliases: ["rajasthan", "jaipur", "aravalli", "aravalis", "mount abu"],
     explanation: "Rajasthan is India's largest state by area, home to the Thar Desert and Aravalli hills.",
@@ -80,8 +80,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "gujarat",
     label: "Gujarat",
-    xPct: 24,
-    yPct: 51,
+    xPct: 14.7,
+    yPct: 51.1,
     radiusPct: 9.5,
     aliases: ["gujarat", "rann of kutch", "kachchh", "gir", "ahmedabad", "gandhinagar"],
     explanation: "Gujarat sits on India's western coast with the Rann of Kutch in the north and Kathiawar peninsula in the south.",
@@ -89,17 +89,17 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "jammu_ladakh",
     label: "Jammu, Kashmir & Ladakh",
-    xPct: 41,
-    yPct: 16,
-    radiusPct: 10.5,
+    xPct: 30.4,
+    yPct: 13.7,
+    radiusPct: 11,
     aliases: ["ladakh", "jammu", "kashmir", "srinagar", "leh", "karakoram", "siachen", "wular"],
     explanation: "Located in the far northern Himalayan and trans-Himalayan region of India.",
   },
   {
     id: "himachal_uttarakhand",
     label: "Himachal Pradesh & Uttarakhand",
-    xPct: 47,
-    yPct: 26,
+    xPct: 35.1,
+    yPct: 23.7,
     radiusPct: 8.5,
     aliases: ["himachal", "shimla", "uttarakhand", "dehradun", "gangotri", "yamunotri", "nanda devi"],
     explanation: "Situated in the western/central Himalayas with major glacier headwaters like Gangotri.",
@@ -107,8 +107,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "punjab_haryana",
     label: "Punjab & Haryana",
-    xPct: 40,
-    yPct: 31,
+    xPct: 28.2,
+    yPct: 26.3,
     radiusPct: 8,
     aliases: ["punjab", "haryana", "chandigarh", "amritsar", "sutlej", "satluj", "beas", "ravi"],
     explanation: "Fertile Indo-Gangetic plain states drained by the Sutlej, Beas, and Ravi rivers.",
@@ -116,8 +116,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "uttar_pradesh",
     label: "Uttar Pradesh",
-    xPct: 54,
-    yPct: 39,
+    xPct: 43.3,
+    yPct: 37.2,
     radiusPct: 9.5,
     aliases: ["uttar pradesh", "up", "lucknow", "varanasi", "prayagraj", "yamuna"],
     explanation: "Uttar Pradesh lies across the central Ganga plain and is India's most populous state.",
@@ -125,8 +125,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "bihar",
     label: "Bihar",
-    xPct: 64.5,
-    yPct: 41,
+    xPct: 59,
+    yPct: 41.3,
     radiusPct: 7.5,
     aliases: ["bihar", "patna", "kosi", "mithila", "gaya"],
     explanation: "Bihar lies in the middle-lower Ganga plain, traversed by the Ganga and Kosi rivers.",
@@ -134,8 +134,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "chota_nagpur",
     label: "Chota Nagpur Plateau",
-    xPct: 64,
-    yPct: 48.5,
+    xPct: 58,
+    yPct: 48,
     radiusPct: 8.5,
     aliases: ["chota nagpur", "chotanagpur", "damodar", "ranchi"],
     explanation: "Rich in minerals, the Chota Nagpur Plateau covers Jharkhand and adjoining eastern areas.",
@@ -143,8 +143,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "jharkhand",
     label: "Jharkhand",
-    xPct: 64,
-    yPct: 48,
+    xPct: 58,
+    yPct: 47.4,
     radiusPct: 8,
     aliases: ["jharkhand", "ranchi", "jamshedpur"],
     explanation: "Jharkhand sits on the Chota Nagpur Plateau south of Bihar.",
@@ -152,8 +152,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "sundarbans",
     label: "Sundarbans Delta",
-    xPct: 72.5,
-    yPct: 51.5,
+    xPct: 69.3,
+    yPct: 52.4,
     radiusPct: 8,
     aliases: ["sundarbans", "sunderbans", "mangrove", "hooghly", "ganga delta"],
     explanation: "The Sundarbans is the world's largest mangrove delta at the mouth of the Ganga–Brahmaputra.",
@@ -161,8 +161,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "west_bengal",
     label: "West Bengal",
-    xPct: 70,
-    yPct: 47.5,
+    xPct: 65.9,
+    yPct: 47.7,
     radiusPct: 8.5,
     aliases: ["west bengal", "kolkata", "darjeeling", "siliguri", "bengal"],
     explanation: "West Bengal stretches from the eastern Himalayas near Darjeeling down to the Bay of Bengal coast.",
@@ -170,8 +170,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "odisha_chilika",
     label: "Odisha & Chilika Lake",
-    xPct: 63.5,
-    yPct: 58.5,
+    xPct: 58,
+    yPct: 59.2,
     radiusPct: 8.5,
     aliases: ["odisha", "orissa", "chilika", "chilka", "mahanadi", "bhubaneswar", "puri"],
     explanation: "Located along the eastern coast between West Bengal and Andhra Pradesh, home to Chilika Lake and the Mahanadi delta.",
@@ -179,8 +179,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "madhya_pradesh",
     label: "Madhya Pradesh",
-    xPct: 47,
-    yPct: 49,
+    xPct: 36.4,
+    yPct: 48,
     radiusPct: 10,
     aliases: ["madhya pradesh", "mp", "bhopal", "indore", "satpura", "vindhya", "malwa", "kanha"],
     explanation: "Located in central India between the Vindhya and Satpura ranges.",
@@ -188,8 +188,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "narmada_tapti",
     label: "Narmada & Tapti Belt",
-    xPct: 41,
-    yPct: 54.5,
+    xPct: 28.2,
+    yPct: 52.6,
     radiusPct: 8.5,
     aliases: ["narmada", "tapti", "tapi", "satpura", "vindhya"],
     explanation: "The Narmada and Tapi flow westward into the Arabian Sea through rift valleys.",
@@ -197,8 +197,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "chhattisgarh",
     label: "Chhattisgarh",
-    xPct: 56,
-    yPct: 53,
+    xPct: 47.7,
+    yPct: 54.4,
     radiusPct: 8.5,
     aliases: ["chhattisgarh", "raipur", "bastar"],
     explanation: "Chhattisgarh lies in east-central India with forested plateaus and the Mahanadi upper basin.",
@@ -206,8 +206,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "western_ghats",
     label: "Western Ghats",
-    xPct: 33.5,
-    yPct: 71,
+    xPct: 24.4,
+    yPct: 71.3,
     radiusPct: 10,
     aliases: ["western ghats", "sahyadri", "malabar", "konkan", "nilgiri", "anai mudi", "anamudi"],
     explanation: "The Western Ghats run along India's western edge parallel to the Arabian Sea coast.",
@@ -215,8 +215,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "maharashtra",
     label: "Maharashtra",
-    xPct: 38.5,
-    yPct: 60.5,
+    xPct: 27.9,
+    yPct: 60.1,
     radiusPct: 9.5,
     aliases: ["maharashtra", "mumbai", "pune", "nagpur", "godavari"],
     explanation: "Maharashtra covers a large part of the northwestern Deccan Plateau and Konkan coast.",
@@ -224,8 +224,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "deccan_plateau",
     label: "Deccan Plateau",
-    xPct: 45,
-    yPct: 67.5,
+    xPct: 33.5,
+    yPct: 66.6,
     radiusPct: 11.5,
     aliases: ["deccan", "plateau", "peninsular plateau", "satmala", "ajanta"],
     explanation: "The Deccan Plateau is the elevated triangular landmass in peninsular India.",
@@ -233,8 +233,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "telangana_ap",
     label: "Telangana & Andhra Pradesh",
-    xPct: 49.5,
-    yPct: 68,
+    xPct: 39.5,
+    yPct: 67.8,
     radiusPct: 9.5,
     aliases: ["telangana", "andhra pradesh", "andhra", "hyderabad", "amaravati", "krishna", "godavari delta", "coromandel"],
     explanation: "Spans the southeastern Deccan interior and the fertile Krishna–Godavari coastal belt.",
@@ -242,8 +242,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "karnataka",
     label: "Karnataka",
-    xPct: 39.5,
-    yPct: 73.5,
+    xPct: 28.2,
+    yPct: 73.6,
     radiusPct: 8.5,
     aliases: ["karnataka", "bengaluru", "bangalore", "mysuru", "kaveri", "cauvery", "jog falls"],
     explanation: "Karnataka sits in southwestern peninsular India across the coastal belt and Malnad/Maidan plateau.",
@@ -251,8 +251,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "kerala",
     label: "Kerala",
-    xPct: 41.5,
-    yPct: 84.5,
+    xPct: 30.4,
+    yPct: 86,
     radiusPct: 7.5,
     aliases: ["kerala", "kochi", "thiruvananthapuram", "vembanad", "malabar coast"],
     explanation: "Kerala forms a narrow strip along the southwestern Malabar coast between the Western Ghats and Arabian Sea.",
@@ -260,8 +260,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "tamil_nadu",
     label: "Tamil Nadu",
-    xPct: 47,
-    yPct: 82.5,
+    xPct: 37,
+    yPct: 84.2,
     radiusPct: 8.5,
     aliases: ["tamil nadu", "tamilnadu", "chennai", "madurai", "kaveri delta", "marina"],
     explanation: "Tamil Nadu lies in the southeastern tip of peninsular India along the Coromandel coast.",
@@ -269,8 +269,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "northeast_india",
     label: "North-East India & Brahmaputra",
-    xPct: 82,
-    yPct: 38,
+    xPct: 82.8,
+    yPct: 39.7,
     radiusPct: 10.5,
     aliases: ["assam", "brahmaputra", "arunachal", "meghalaya", "shillong", "cherrapunji", "mawsynram", "manipur", "mizoram", "nagaland", "tripura", "kaziranga", "north east", "northeast"],
     explanation: "North-East India ('Seven Sisters') is drained by the Brahmaputra and Barak river systems.",
@@ -278,8 +278,8 @@ export const INDIA_GEO_PRESETS: GeoSpotPreset[] = [
   {
     id: "ganga_plain",
     label: "Northern / Ganga Plain",
-    xPct: 56,
-    yPct: 38,
+    xPct: 49.2,
+    yPct: 39.4,
     radiusPct: 11,
     aliases: ["ganga", "ganges", "indo-gangetic", "northern plain", "alluvial plain", "terai", "bhabar"],
     explanation: "The fertile Northern Plain is formed by alluvial deposits of the Indus, Ganga, and Brahmaputra systems.",
@@ -313,8 +313,8 @@ export function resolveGeoPresetFromText(
     for (const alias of preset.aliases) {
       const a = alias.toLowerCase().trim();
       if (!a) continue;
-      const escaped = a.replace(/[.*+?^${}()|[\]\]/g, "\$&");
-      const wordRegex = new RegExp(`(^|\b|\s)${escaped}(\b|\s|$)`, "i");
+      const escaped = a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const wordRegex = new RegExp(`(^|\\b|\\s)${escaped}(\\b|\\s|$)`, "i");
       if (wordRegex.test(normalized)) {
         score += 10 + a.length;
       } else if (a.length >= 5 && normalized.includes(a)) {
@@ -337,8 +337,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Thar Desert",
     category: "Physiography",
     difficulty: 0,
-    xPct: 27.5,
-    yPct: 42.5,
+    xPct: 13.4,
+    yPct: 37.2,
     radiusPct: 9.5,
     regionId: "thar_desert",
     hint: "Western Rajasthan along the Aravalli edge",
@@ -350,8 +350,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Sundarbans Delta",
     category: "Physiography",
     difficulty: 1,
-    xPct: 72.5,
-    yPct: 51.5,
+    xPct: 69.3,
+    yPct: 52.4,
     radiusPct: 8.5,
     regionId: "sundarbans",
     hint: "Southern delta of West Bengal near the Bay of Bengal",
@@ -363,8 +363,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Western Ghats",
     category: "Physiography",
     difficulty: 1,
-    xPct: 33.5,
-    yPct: 71,
+    xPct: 24.4,
+    yPct: 71.3,
     radiusPct: 10,
     regionId: "western_ghats",
     hint: "Parallel to India's western coast",
@@ -376,8 +376,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Deccan Plateau",
     category: "Physiography",
     difficulty: 1,
-    xPct: 45,
-    yPct: 67.5,
+    xPct: 33.5,
+    yPct: 66.6,
     radiusPct: 11.5,
     regionId: "deccan_plateau",
     hint: "Triangular plateau in peninsular India",
@@ -389,8 +389,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Odisha & Chilika Lake",
     category: "Rivers & Lakes",
     difficulty: 2,
-    xPct: 63.5,
-    yPct: 58.5,
+    xPct: 58,
+    yPct: 59.2,
     radiusPct: 8.5,
     regionId: "odisha_chilika",
     hint: "Coastal lagoon along the eastern coast",
@@ -402,8 +402,8 @@ export const BUILTIN_MAP_QUESTIONS: MapQuestionItem[] = [
     targetLabel: "Chota Nagpur Plateau",
     category: "Physiography",
     difficulty: 2,
-    xPct: 64,
-    yPct: 48.5,
+    xPct: 58,
+    yPct: 48,
     radiusPct: 8.5,
     regionId: "chota_nagpur",
     hint: "Covers Jharkhand and nearby eastern areas",
@@ -480,7 +480,7 @@ export function evaluateMapTap(
   tapXPct: number,
   tapYPct: number,
   question: MapQuestionItem,
-  aspectRatio = 1.05
+  aspectRatio = 100 / 112
 ): MapTapMatchResult {
   const dx = (tapXPct - question.xPct) * aspectRatio;
   const dy = tapYPct - question.yPct;

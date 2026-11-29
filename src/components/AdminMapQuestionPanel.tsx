@@ -1,6 +1,13 @@
 import React, { useRef, useState } from "react";
 import { Check, MapPin, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
+  INDIA_INTERNAL_BORDERS_PATH,
+  INDIA_MAP_VIEWBOX_H,
+  INDIA_MAP_VIEWBOX_W,
+  INDIA_OUTER_BORDER_PATH,
+  INDIA_POLITICAL_STATES,
+} from "../lib/indiaPoliticalMap";
+import {
   clampPct,
   INDIA_GEO_PRESETS,
   loadCustomMapQuestions,
@@ -9,9 +16,6 @@ import {
   type MapQuestionItem,
   type MapRegionId,
 } from "../lib/mapQuizData";
-
-const ADMIN_INDIA_PATH =
-  "M 45 7 L 52 9 L 56 14 L 53 20 L 58 24 L 64 23 L 68 27 L 64 32 L 70 35 L 77 35 L 84 33 L 91 36 L 89 41 L 82 43 L 78 48 L 76 54 L 71 57 L 67 62 L 62 69 L 57 78 L 52 88 L 48 94 L 45 87 L 41 79 L 36 72 L 31 65 L 24 61 L 17 58 L 14 52 L 18 46 L 15 40 L 19 34 L 26 31 L 32 25 L 36 18 L 40 12 Z";
 
 export const AdminMapQuestionPanel: React.FC = () => {
   const [customQuestions, setCustomQuestions] = useState<MapQuestionItem[]>(() =>
@@ -356,17 +360,35 @@ export const AdminMapQuestionPanel: React.FC = () => {
                           role="button"
                           tabIndex={0}
                           aria-label="Tap to adjust answer location"
-                          className="relative w-full aspect-[4/4] rounded-xl bg-sky-100/70 dark:bg-[#0B152C] border border-[#1457E0]/25 overflow-hidden cursor-crosshair select-none"
+                          className="relative w-full aspect-[100/112] rounded-xl bg-gradient-to-b from-[#D5E9FC] to-[#B7D8F8] dark:from-[#0A1733] dark:to-[#070F22] border border-[#1457E0]/25 overflow-hidden cursor-crosshair select-none"
                         >
-                          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+                          <svg
+                            viewBox={`0 0 ${INDIA_MAP_VIEWBOX_W} ${INDIA_MAP_VIEWBOX_H}`}
+                            preserveAspectRatio="xMidYMid meet"
+                            className="w-full h-full block"
+                          >
+                            {INDIA_POLITICAL_STATES.map((st) => (
+                              <path
+                                key={st.name}
+                                d={st.d}
+                                className="fill-[#EEF5FF] dark:fill-[#16274D]"
+                              />
+                            ))}
                             <path
-                              d={ADMIN_INDIA_PATH}
-                              className="fill-[#1457E0]/15 dark:fill-[#5AA2FF]/15 stroke-[#1457E0]/60 dark:stroke-[#5AA2FF]/70"
-                              strokeWidth="0.9"
+                              d={INDIA_INTERNAL_BORDERS_PATH}
+                              fill="none"
+                              strokeWidth="0.3"
+                              className="stroke-[#1457E0]/45 dark:stroke-[#7BB8FF]/45"
+                            />
+                            <path
+                              d={INDIA_OUTER_BORDER_PATH}
+                              fill="none"
+                              strokeWidth="0.6"
+                              className="stroke-[#0B3AA4] dark:stroke-[#5AA2FF]"
                             />
                             <circle
                               cx={editXPct}
-                              cy={editYPct}
+                              cy={(editYPct / 100) * INDIA_MAP_VIEWBOX_H}
                               r={editRadiusPct}
                               className="fill-emerald-500/20 stroke-emerald-600 dark:stroke-emerald-400"
                               strokeWidth="0.9"
