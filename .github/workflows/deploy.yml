@@ -2,81 +2,89 @@ name: Deploy AmaySST Quiz to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
-  group: "amaysst-pages-deploy"
+  group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build:
+  organize-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Auto-organize misplaced files into exact project folders
+        run: |
+          mkdir -p src/components src/lib src/data
+
+          # Root-level index.html
+          for f in index.html; do
+            if [ ! -f "$f" ] && [ -f "src/$f" ]; then mv "src/$f" "$f"; fi
+          done
+
+          # Move any component files placed in root or wrong folders into src/components/
+          for comp in MapQuizView.tsx AdminMapQuestionPanel.tsx AdminView.tsx SubjectsView.tsx HomeView.tsx QuizView.tsx RankView.tsx ChatView.tsx ProfileView.tsx GateView.tsx Header.tsx BottomNav.tsx BadgeModal.tsx LaunchSplash.tsx NotificationModal.tsx PWAInstallModal.tsx; do
+            if [ -f "$comp" ]; then
+              mv -f "$comp" "src/components/$comp"
+            elif [ -f "src/$comp" ]; then
+              mv -f "src/$comp" "src/components/$comp"
+            fi
+          done
+
+          # Move any lib files placed in root or wrong folders into src/lib/
+          for libf in mapQuizData.ts quizEngine.ts supabase.ts botSimulator.ts questionParser.ts confetti.ts soundEffects.ts badgeCanvas.ts; do
+            if [ -f "$libf" ]; then
+              mv -f "$libf" "src/lib/$libf"
+            elif [ -f "src/$libf" ]; then
+              mv -f "src/$libf" "src/lib/$libf"
+            fi
+          done
+
+          # Move App.tsx / main.tsx / index.css if accidentally placed in root
+          for rootsrc in App.tsx main.tsx index.css; do
+            if [ -f "$rootsrc" ]; then
+              mv -f "$rootsrc" "src/$rootsrc"
+            fi
+          done
+
+          # Auto-commit organized paths back to main if any files were moved
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "chore: auto-organize files into src folders"
+            git push
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-
-      - name: Organize folders if uploaded flat
-        run: |
-          mkdir -p src/components src/data src/hooks src/lib public
-
-          for f in App.tsx index.css main.tsx; do
-            if [ -f "$f" ]; then mv -f "$f" src/; fi
-          done
-
-          for f in AdminView.tsx BadgeModal.tsx BottomNav.tsx ChatView.tsx GateView.tsx Header.tsx HomeView.tsx LaunchSplash.tsx NotificationModal.tsx ProfileView.tsx PWAInstallModal.tsx QuizView.tsx RankBadge.tsx RankView.tsx SubjectsView.tsx; do
-            if [ -f "$f" ]; then mv -f "$f" src/components/; fi
-          done
-
-          for f in benchmarks.ts questions.ts; do
-            if [ -f "$f" ]; then mv -f "$f" src/data/; fi
-          done
-
-          for f in usePWAInstall.ts; do
-            if [ -f "$f" ]; then mv -f "$f" src/hooks/; fi
-          done
-
-          for f in badgeCanvas.ts botSimulator.ts confetti.ts questionParser.ts quizEngine.ts soundEffects.ts supabase.ts; do
-            if [ -f "$f" ]; then mv -f "$f" src/lib/; fi
-          done
-
-          for f in amay-avatar.jpg apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png; do
-            if [ -f "$f" ]; then mv -f "$f" public/; fi
-          done
-
-          rm -f sw.js public/sw.js
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+          node-version: "20"
+          cache: "npm"
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci
 
-      - name: Build website
+      - name: Build production bundle
         run: npm run build
 
-      - name: Upload GitHub Pages artifact
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload dist artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: "./dist"
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
