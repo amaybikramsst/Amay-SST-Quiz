@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
-import { ArrowUpRight, ChevronRight, Lock, Play } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Compass, Lock, Play } from "lucide-react";
 import { STATIC_QUESTIONS, type QuizKey, type RawQuestion, type SubjectKey } from "../data/questions";
+import { getAllMapQuestions } from "../lib/mapQuizData";
 import {
   formatXpValue,
   getAvailableCount,
@@ -351,11 +352,13 @@ const SubjectBackdropPattern: React.FC<{ subjectKey: SubjectKey }> = ({ subjectK
 
 interface SubjectsGridViewProps {
   onSelectSubject: (k: QuizKey) => void;
+  onOpenMapQuiz?: () => void;
   mergedBank?: Record<SubjectKey, RawQuestion[]>;
 }
 
 export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
   onSelectSubject,
+  onOpenMapQuiz,
   mergedBank,
 }) => {
   const totalQuestions = useMemo(() => {
@@ -364,6 +367,8 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
       return sum + count;
     }, 0);
   }, [mergedBank]);
+
+  const mapQuestionCount = useMemo(() => getAllMapQuestions().length, []);
 
   return (
     <div className="space-y-4">
@@ -381,6 +386,43 @@ export const SubjectsGridView: React.FC<SubjectsGridViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Interactive India Map Subject Spotlight */}
+      {onOpenMapQuiz && (
+        <button
+          type="button"
+          onClick={onOpenMapQuiz}
+          className="amay-subject-enter group relative w-full amay-card rounded-[24px] p-4 sm:p-5 flex items-center gap-3.5 text-left cursor-pointer overflow-hidden border border-emerald-500/30 transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.008] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        >
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-emerald-500/18 via-teal-500/10 to-sky-500/10 dark:from-emerald-400/20 dark:via-teal-500/12 dark:to-sky-400/10 pointer-events-none"
+            aria-hidden="true"
+          />
+          <span className="amay-subject-sheen" aria-hidden="true" />
+
+          <div className="relative z-10 w-12 h-12 rounded-[16px] bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <Compass className="w-6 h-6" />
+          </div>
+
+          <div className="relative z-10 min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-[17px] font-bold leading-tight text-[#0B1B4D] dark:text-[#EAF0FF] truncate">
+                India Map Challenge
+              </h2>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                Interactive
+              </span>
+            </div>
+            <p className="text-[12px] font-normal text-[#5A6A92] dark:text-[#93A3CC] truncate mt-0.5">
+              Tap deserts, plateaus, states &amp; rivers · {mapQuestionCount} map spots
+            </p>
+          </div>
+
+          <span className="relative z-10 w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center shrink-0 transition-colors duration-200">
+            <Play className="w-4 h-4 fill-current ml-0.5" />
+          </span>
+        </button>
+      )}
 
       <div className="grid grid-cols-2 gap-3.5">
         {SUBJECT_ORDER.map((k, idx) => {
@@ -581,7 +623,6 @@ export const SubjectConfigView: React.FC<SubjectConfigViewProps> = ({
                     ? `Unlocked below #${playerRank && playerRank <= 50 ? 50 : 100}`
                     : `+${XP_PER_LEVEL[idx]} XP right · −${penalty} XP wrong`}
                 </div>
-                {/* #3: 4-bar visual difficulty meter */}
                 <div className="flex items-center gap-1 mt-2" aria-hidden="true">
                   {[0, 1, 2, 3].map((barIdx) => (
                     <span
