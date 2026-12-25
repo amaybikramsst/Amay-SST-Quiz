@@ -75,56 +75,91 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
   onCompleteRound,
   questionsOverride,
 }) => {
-  const [roundSeed, setRoundSeed] = useState(0);
+  const sourceQuestions = useMemo(() => {
+    return questionsOverride && questionsOverride.length > 0
+      ? questionsOverride
+      : getAllMapQuestions();
+  }, [questionsOverride]);
 
-  const deck = useMemo(() => {
-    void roundSeed;
-    const source =
-      questionsOverride && questionsOverride.length > 0
-        ? questionsOverride
-        : getAllMapQuestions();
+  const pickCycleDeck = useCallback((source: MapQuestionItem[]): MapQuestionItem[] => {
     const roundSize = Math.min(8, source.length);
     if (roundSize === 0) return [];
 
-    const storageKey = "amaysst_seen_map_ids_v1";
-    let seenIds: string[] = [];
-    try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      if (Array.isArray(parsed)) {
-        seenIds = parsed.filter((x): x is string => typeof x === "string");
-      }
-    } catch {
-      seenIds = [];
-    }
-
-    const seenSet = new Set(seenIds);
-    const unseen = source.filter((q) => !seenSet.has(q.id));
-    const seen = source.filter((q) => seenSet.has(q.id));
-
-    const shuffle = <T,>(arr: T[]): T[] => {
-      const copy = [...arr];
-      for (let i = copy.length - 1; i > 0; i--) {
+    const shuffleIds = (items: MapQuestionItem[]): string[] => {
+      const ids = items.map((q, idx) => q.id || `idx_${idx}`);
+      for (let i = ids.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
+        [ids[i], ids[j]] = [ids[j], ids[i]];
       }
-      return copy;
+      return ids;
     };
 
-    const orderedPool = [...shuffle(unseen), ...shuffle(seen)];
-    const picked = orderedPool.slice(0, roundSize);
+    const allIds = source.map((q, idx) => q.id || `idx_${idx}`);
+    const validIdSet = new Set(allIds);
+    const cycleKey = "amaysst_map_cycle_queue_v2";
+    const lastRoundKey = "amaysst_map_last_round_v2";
 
+    let queue: string[] = [];
+    let lastRoundIds: string[] = [];
     try {
-      const nextSeen = Array.from(new Set([...picked.map((q) => q.id), ...seenIds]));
-      // Keep only the most recent history so every spot eventually cycles back cleanly
-      const maxHistory = Math.max(0, source.length - roundSize);
-      const trimmed = nextSeen.slice(0, maxHistory);
-      localStorage.setItem(storageKey, JSON.stringify(trimmed));
+      const parsedQueue = JSON.parse(localStorage.getItem(cycleKey) || "[]");
+      if (Array.isArray(parsedQueue)) {
+        queue = parsedQueue.filter((id): id is string => typeof id === "string" && validIdSet.has(id));
+      }
+      const parsedLast = JSON.parse(localStorage.getItem(lastRoundKey) || "[]");
+      if (Array.isArray(parsedLast)) {
+        lastRoundIds = parsedLast.filter((id): id is string => typeof id === "string");
+      }
     } catch {
-      // ignore storage quota/privacy errors
+      queue = [];
+      lastRoundIds = [];
     }
 
-    return picked;
-  }, [questionsOverride, roundSeed]);
+    // Refill queue with a shuffled full cycle whenever fewer than roundSize remain
+    if (queue.length < roundSize) {
+      const remainingSet = new Set(queue);
+      const freshCycle = shuffleIds(source).filter((id) => !remainingSet.has(id));
+      // Avoid putting immediately repeated IDs from the previous round at the front
+      const lastSet = new Set(lastRoundIds);
+      const nonOverlap = freshCycle.filter((id) => !lastSet.has(id));
+      const overlap = freshCycle.filter((id) => lastSet.has(id));
+      queue = [...queue, ...nonOverlap, ...overlap];
+    }
+
+    const chosenIds = queue.slice(0, roundSize);
+    const nextQueue = queue.slice(roundSize);
+
+    try {
+      localStorage.setItem(cycleKey, JSON.stringify(nextQueue));
+      localStorage.setItem(lastRoundKey, JSON.stringify(chosenIds));
+    } catch {
+      // ignore storage errors
+    }
+
+    const byId = new Map<string, MapQuestionItem>();
+    source.forEach((q, idx) => {
+      byId.set(q.id || `idx_${idx}`, q);
+    });
+
+    const picked = chosenIds
+      .map((id) => byId.get(id))
+      .filter((q): q is MapQuestionItem => Boolean(q));
+
+    return picked.length === roundSize ? picked : source.slice(0, roundSize);
+  }, []);
+
+  const [deck, setDeck] = useState<MapQuestionItem[]>(() => pickCycleDeck(sourceQuestions));
+
+  useEffect(() => {
+    setDeck(pickCycleDeck(sourceQuestions));
+    setIndex(0);
+    setTapCoords(null);
+    setCurrentResult(null);
+    setShowHint(false);
+    setHoveredStateName(null);
+    setAttempts([]);
+    setFinished(false);
+  }, [sourceQuestions, pickCycleDeck]);
 
   const [index, setIndex] = useState(0);
   const [tapCoords, setTapCoords] = useState<{ x: number; y: number } | null>(null);
@@ -482,7 +517,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 setHoveredStateName(null);
                 setAttempts([]);
                 setFinished(false);
-                setRoundSeed((s) => s + 1);
+                setDeck(pickCycleDeck(sourceQuestions));
                 handleResetZoom(false);
               }}
               className="w-full h-12 rounded-[20px] amay-play-btn text-white font-semibold text-sm cursor-pointer"
