@@ -1,3 +1,4 @@
+import { INDIA_MAP_QUESTIONS_100 } from "../data/indiaMapQuestions100";
 export type MapRegionId =
   | "thar_desert" | "rajasthan" | "gujarat" | "punjab_haryana" | "himachal_uttarakhand"
   | "jammu_ladakh" | "uttar_pradesh" | "bihar" | "jharkhand" | "west_bengal" | "sundarbans"
@@ -213,7 +214,7 @@ export function getAllMapQuestions(): MapQuestionItem[] {
   const bundled100 = getBundled100MapQuestions();
   const seen = new Set<string>();
   const out: MapQuestionItem[] = [];
-  for (const q of [...custom, ...bundled100, ...BUILTIN_MAP_QUESTIONS]) {
+  for (const q of [...custom, ...INDIA_MAP_QUESTIONS_100, ...bundled100, ...BUILTIN_MAP_QUESTIONS]) {
     if (!seen.has(q.id)) {
       seen.add(q.id);
       out.push(q);
