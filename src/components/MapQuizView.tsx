@@ -538,7 +538,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     : null;
 
   return (
-    <div className="space-y-3.5">
+    <div className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-[#F7F9FC] dark:bg-[#081020] flex flex-col px-3 py-2.5 sm:px-4 sm:py-3 gap-2 select-none">
       <style>{`
         @keyframes amayMapRippleExpand {
           0% {
@@ -629,8 +629,8 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         </div>
       </div>
 
-      {/* Prompt Card */}
-      <div className="amay-card rounded-[24px] p-4 space-y-2 border border-black/15 dark:border-white/15">
+      {/* Compact Prompt Card (Single-Page Fit) */}
+      <div className="shrink-0 amay-card rounded-[20px] px-3.5 py-2.5 space-y-1 border border-black/15 dark:border-white/15">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="px-2.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[#111827] dark:text-[#DCE6FF] font-semibold">
             {currentQuestion.category}
@@ -654,7 +654,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
           </div>
         </div>
 
-        <h1 className="font-display text-lg sm:text-xl font-bold text-[#0B1B4D] dark:text-white leading-snug">
+        <h1 className="font-display text-sm sm:text-base font-bold text-[#0B1B4D] dark:text-white leading-tight line-clamp-2">
           {currentQuestion.prompt}
         </h1>
 
@@ -665,8 +665,8 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         )}
       </div>
 
-      {/* Clean Whitish Map Canvas with Crisp Black Political Borders */}
-      <div className="rounded-[28px] p-2.5 bg-white dark:bg-[#0B1324] border-2 border-[#111827] dark:border-white/25 shadow-[0_14px_34px_-16px_rgba(17,24,39,0.35)] overflow-hidden">
+      {/* Full-Screen Whitish Map Canvas with Crisp Black Political Borders */}
+      <div className="flex-1 min-h-0 w-full rounded-[24px] p-2 bg-white dark:bg-[#0B1324] border-2 border-[#111827] dark:border-white/25 shadow-[0_14px_34px_-16px_rgba(17,24,39,0.35)] overflow-hidden flex">
         <div
           role="application"
           tabIndex={0}
@@ -695,7 +695,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
               handlePanBy(0, -PAN_STEP_SVG_UNITS / zoomLevel);
             }
           }}
-          className="relative w-full aspect-[100/112] rounded-[20px] bg-[#F7F9FC] dark:bg-[#091120] border border-[#111827]/25 dark:border-white/15 overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0]"
+          className="relative w-full h-full rounded-[18px] bg-[#F7F9FC] dark:bg-[#091120] border border-[#111827]/25 dark:border-white/15 overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0]"
         >
           <svg
             ref={svgRef}
@@ -752,34 +752,37 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 strokeWidth={0.24 * borderScale}
               />
 
-              {/* Water body labels */}
+              {/* Water body labels at accurate geographic positions */}
               <text
-                x="6"
-                y="79"
-                fontSize="2.2"
+                x="14"
+                y="78"
+                textAnchor="middle"
+                fontSize="2.1"
                 fontWeight="700"
-                letterSpacing="0.35"
-                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
+                letterSpacing="0.32"
+                className="fill-[#111827]/55 dark:fill-[#DCE6FF]/55 select-none pointer-events-none"
               >
                 ARABIAN SEA
               </text>
               <text
-                x="58"
-                y="79"
-                fontSize="2.2"
+                x="74"
+                y="76"
+                textAnchor="middle"
+                fontSize="2.1"
                 fontWeight="700"
-                letterSpacing="0.35"
-                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
+                letterSpacing="0.32"
+                className="fill-[#111827]/55 dark:fill-[#DCE6FF]/55 select-none pointer-events-none"
               >
                 BAY OF BENGAL
               </text>
               <text
-                x="32"
-                y="108.5"
-                fontSize="2.2"
+                x="50"
+                y="107.5"
+                textAnchor="middle"
+                fontSize="2.15"
                 fontWeight="700"
-                letterSpacing="0.4"
-                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
+                letterSpacing="0.42"
+                className="fill-[#111827]/60 dark:fill-[#DCE6FF]/60 select-none pointer-events-none"
               >
                 INDIAN OCEAN
               </text>
@@ -935,10 +938,10 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         </div>
       </div>
 
-      {/* Feedback Card */}
+      {/* Compact Feedback Bar (Single-Page Fit) */}
       {currentResult && (
         <div
-          className={`amay-card rounded-[24px] p-4 border-2 space-y-3 transition-all duration-200 ${
+          className={`shrink-0 amay-card rounded-[20px] px-3.5 py-2.5 border-2 space-y-2 transition-all duration-200 ${
             currentResult.result.isHit
               ? "border-emerald-600/50 bg-emerald-500/[0.06]"
               : "border-rose-600/50 bg-rose-500/[0.06]"
@@ -974,7 +977,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
           <button
             type="button"
             onClick={handleNext}
-            className="w-full h-12 rounded-[18px] amay-play-btn text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full h-10 rounded-[14px] amay-play-btn text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span>{index + 1 < deck.length ? "Next Map Spot" : "See Map Summary"}</span>
             <ChevronRight className="w-4 h-4" />
