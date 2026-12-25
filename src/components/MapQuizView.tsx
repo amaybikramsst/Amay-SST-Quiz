@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pointer, select } from "d3-selection";
 import "d3-transition";
+import { easeCubicOut } from "d3-ease";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import {
   CheckCircle2,
@@ -49,17 +50,24 @@ interface RecordedAttempt {
   xpEarned: number;
 }
 
+interface TapRipple {
+  id: number;
+  leftPct: number;
+  topPct: number;
+  tone: "neutral" | "hit" | "miss";
+}
+
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
-const ZOOM_STEP_FACTOR = 1.5;
-const PAN_STEP_SVG_UNITS = 12;
+const ZOOM_STEP_FACTOR = 1.45;
+const PAN_STEP_SVG_UNITS = 14;
 
 const POLITICAL_STATE_FILLS = [
-  "fill-[#E8F2FF] dark:fill-[#16274D]",
-  "fill-[#F4F8FF] dark:fill-[#1A2F5C]",
-  "fill-[#DDEBFD] dark:fill-[#132245]",
-  "fill-[#EDF5FF] dark:fill-[#1E3566]",
-  "fill-[#E2EEFD] dark:fill-[#182B54]",
+  "fill-[#FAFBFD] dark:fill-[#142038]",
+  "fill-[#F5F7FA] dark:fill-[#17243F]",
+  "fill-[#FFFFFF] dark:fill-[#121D33]",
+  "fill-[#F2F5F9] dark:fill-[#192846]",
+  "fill-[#F7F9FC] dark:fill-[#15223C]",
 ];
 
 export const MapQuizView: React.FC<MapQuizViewProps> = ({
@@ -84,6 +92,8 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
   const [showHint, setShowHint] = useState(false);
   const [transform, setTransform] = useState<ZoomTransform>(() => zoomIdentity);
   const [isPanning, setIsPanning] = useState(false);
+  const [hoveredStateName, setHoveredStateName] = useState<string | null>(null);
+  const [ripples, setRipples] = useState<TapRipple[]>([]);
   const [attempts, setAttempts] = useState<RecordedAttempt[]>([]);
   const [finished, setFinished] = useState(false);
 
@@ -93,10 +103,30 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
   const gestureStartTransformRef = useRef<ZoomTransform>(zoomIdentity);
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
+  const rippleTimersRef = useRef<number[]>([]);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const currentQuestion = deck[index];
   const hasActiveMap = !finished && Boolean(currentQuestion);
+
+  const spawnRipple = useCallback(
+    (leftPct: number, topPct: number, tone: TapRipple["tone"]) => {
+      const id = Date.now() + Math.random();
+      setRipples((prev) => [...prev.slice(-5), { id, leftPct, topPct, tone }]);
+      const timer = window.setTimeout(() => {
+        setRipples((prev) => prev.filter((r) => r.id !== id));
+      }, 650);
+      rippleTimersRef.current.push(timer);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      rippleTimersRef.current.forEach((id) => window.clearTimeout(id));
+      rippleTimersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasActiveMap) return;
@@ -105,13 +135,18 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
 
     const behavior = zoom<SVGSVGElement, unknown>()
       .scaleExtent([MIN_ZOOM, MAX_ZOOM])
+      .wheelDelta((event) => {
+        // Smoother, more controlled wheel zoom steps for trackpads & mice
+        const dy = -event.deltaY * (event.deltaMode === 1 ? 0.05 : event.deltaMode ? 0.6 : 0.0022);
+        return Math.max(-0.35, Math.min(0.35, dy));
+      })
       .extent([
         [0, 0],
         [INDIA_MAP_VIEWBOX_W, INDIA_MAP_VIEWBOX_H],
       ])
       .translateExtent([
-        [-10, -10],
-        [INDIA_MAP_VIEWBOX_W + 10, INDIA_MAP_VIEWBOX_H + 10],
+        [-12, -12],
+        [INDIA_MAP_VIEWBOX_W + 12, INDIA_MAP_VIEWBOX_H + 12],
       ])
       .clickDistance(6)
       .on("start", (event) => {
@@ -167,19 +202,24 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     };
   }, [hasActiveMap]);
 
-  const handleZoomIn = useCallback(() => {
+  const animateZoomBy = useCallback((factor: number) => {
     const svgEl = svgRef.current;
     const behavior = zoomBehaviorRef.current;
     if (!svgEl || !behavior) return;
-    select(svgEl).transition().duration(220).call(behavior.scaleBy, ZOOM_STEP_FACTOR);
+    select(svgEl)
+      .transition()
+      .duration(300)
+      .ease(easeCubicOut)
+      .call(behavior.scaleBy, factor);
   }, []);
 
+  const handleZoomIn = useCallback(() => {
+    animateZoomBy(ZOOM_STEP_FACTOR);
+  }, [animateZoomBy]);
+
   const handleZoomOut = useCallback(() => {
-    const svgEl = svgRef.current;
-    const behavior = zoomBehaviorRef.current;
-    if (!svgEl || !behavior) return;
-    select(svgEl).transition().duration(220).call(behavior.scaleBy, 1 / ZOOM_STEP_FACTOR);
-  }, []);
+    animateZoomBy(1 / ZOOM_STEP_FACTOR);
+  }, [animateZoomBy]);
 
   const handleResetZoom = useCallback((animated = true) => {
     const svgEl = svgRef.current;
@@ -190,7 +230,11 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
       return;
     }
     if (animated) {
-      select(svgEl).transition().duration(240).call(behavior.transform, zoomIdentity);
+      select(svgEl)
+        .transition()
+        .duration(340)
+        .ease(easeCubicOut)
+        .call(behavior.transform, zoomIdentity);
     } else {
       select(svgEl).call(behavior.transform, zoomIdentity);
     }
@@ -200,8 +244,29 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     const svgEl = svgRef.current;
     const behavior = zoomBehaviorRef.current;
     if (!svgEl || !behavior) return;
-    select(svgEl).transition().duration(180).call(behavior.translateBy, dx, dy);
+    select(svgEl)
+      .transition()
+      .duration(220)
+      .ease(easeCubicOut)
+      .call(behavior.translateBy, dx, dy);
   }, []);
+
+  const handleFocusTarget = useCallback(() => {
+    if (!currentQuestion) return;
+    const svgEl = svgRef.current;
+    const behavior = zoomBehaviorRef.current;
+    if (!svgEl || !behavior) return;
+    const targetX = currentQuestion.xPct;
+    const targetY = (currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H;
+    const scale = 2.4;
+    const tx = INDIA_MAP_VIEWBOX_W / 2 - targetX * scale;
+    const ty = INDIA_MAP_VIEWBOX_H / 2 - targetY * scale;
+    select(svgEl)
+      .transition()
+      .duration(460)
+      .ease(easeCubicOut)
+      .call(behavior.transform, zoomIdentity.translate(tx, ty).scale(scale));
+  }, [currentQuestion]);
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!e.isPrimary) return;
@@ -236,6 +301,16 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     const baseReward = 15 + currentQuestion.difficulty * 5;
     const xpEarned = evalRes.isHit ? baseReward : -4;
 
+    const [screenX, screenY] = zoomTransformRef.current.apply([
+      mapX,
+      mapY,
+    ]);
+    spawnRipple(
+      (screenX / INDIA_MAP_VIEWBOX_W) * 100,
+      (screenY / INDIA_MAP_VIEWBOX_H) * 100,
+      evalRes.isHit ? "hit" : "miss"
+    );
+
     if (evalRes.isHit) {
       playCorrectSound();
     } else {
@@ -261,6 +336,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
     setTapCoords(null);
     setCurrentResult(null);
     setShowHint(false);
+    setHoveredStateName(null);
 
     if (index + 1 < deck.length) {
       handleResetZoom(true);
@@ -367,7 +443,8 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
   const zoomLevel = transform.k;
   const isTransformed =
     zoomLevel > MIN_ZOOM + 0.01 || Math.abs(transform.x) > 0.5 || Math.abs(transform.y) > 0.5;
-  const strokeScale = 1 / Math.sqrt(zoomLevel);
+  const borderScale = 1 / Math.pow(zoomLevel, 0.72);
+  const progressPct = ((index + (currentResult ? 1 : 0)) / deck.length) * 100;
 
   const transformedTapScreenPct = tapCoords
     ? (() => {
@@ -400,21 +477,59 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
 
   return (
     <div className="space-y-3.5">
+      <style>{`
+        @keyframes amayMapRippleExpand {
+          0% {
+            transform: translate(-50%, -50%) scale(0.25);
+            opacity: 0.95;
+          }
+          100% {
+            transform: translate(-50%, -50%) scale(2.8);
+            opacity: 0;
+          }
+        }
+        @keyframes amayTargetPulse {
+          0%, 100% {
+            opacity: 0.9;
+            transform-box: fill-box;
+            transform-origin: center;
+          }
+          50% {
+            opacity: 0.35;
+          }
+        }
+        .amay-map-ripple {
+          animation: amayMapRippleExpand 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .amay-target-ring {
+          animation: amayTargetPulse 1.6s ease-in-out infinite;
+        }
+      `}</style>
+
+      {/* Top HUD Bar */}
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
           aria-label="Close map quiz"
-          className="amay-card rounded-[16px] px-3 py-2 text-[#1457E0] dark:text-[#5AA2FF] font-semibold cursor-pointer active:scale-95 transition"
+          className="amay-card rounded-[16px] px-3 py-2 text-[#111827] dark:text-[#EAF0FF] font-semibold cursor-pointer active:scale-95 transition"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full amay-card text-xs font-bold text-[#0B1B4D] dark:text-white">
-          <Compass className="w-3.5 h-3.5 text-[#1457E0] dark:text-[#5AA2FF]" />
-          <span className="font-mono-nums">
-            Map {index + 1}/{deck.length}
-          </span>
+        <div className="flex-1 max-w-[200px] space-y-1">
+          <div className="flex items-center justify-center gap-1.5 px-3 py-1 rounded-full amay-card text-xs font-bold text-[#111827] dark:text-white">
+            <Compass className="w-3.5 h-3.5 text-[#1457E0] dark:text-[#5AA2FF]" />
+            <span className="font-mono-nums">
+              Map {index + 1}/{deck.length}
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#111827] dark:bg-[#5AA2FF] transition-all duration-500 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-1">
@@ -424,7 +539,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
             disabled={zoomLevel <= MIN_ZOOM + 0.01}
             aria-label="Zoom out map"
             title="Zoom out (-)"
-            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
+            className="amay-card rounded-[12px] p-2 text-[#111827] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -434,7 +549,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
             disabled={zoomLevel >= MAX_ZOOM - 0.01}
             aria-label="Zoom in map"
             title="Zoom in (+)"
-            className="amay-card rounded-[12px] p-2 text-[#0B1B4D] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
+            className="amay-card rounded-[12px] p-2 text-[#111827] dark:text-white disabled:opacity-40 cursor-pointer active:scale-95 transition"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -452,21 +567,29 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         </div>
       </div>
 
-      <div className="amay-card rounded-[24px] p-4 space-y-2 border border-[#1846AA]/15 dark:border-white/10">
+      {/* Prompt Card */}
+      <div className="amay-card rounded-[24px] p-4 space-y-2 border border-black/15 dark:border-white/15">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="px-2.5 py-0.5 rounded-full bg-[#1457E0]/12 dark:bg-[#5AA2FF]/15 text-[#1457E0] dark:text-[#5AA2FF] font-semibold">
+          <span className="px-2.5 py-0.5 rounded-full bg-black/[0.06] dark:bg-white/10 text-[#111827] dark:text-[#DCE6FF] font-semibold">
             {currentQuestion.category}
           </span>
-          {currentQuestion.hint && !currentResult && (
-            <button
-              type="button"
-              onClick={() => setShowHint((h) => !h)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>{showHint ? "Hide hint" : "Hint"}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {hoveredStateName && !currentResult && (
+              <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#13203A] border border-black/25 dark:border-white/20 text-[11px] font-bold text-[#111827] dark:text-white transition-all">
+                {hoveredStateName}
+              </span>
+            )}
+            {currentQuestion.hint && !currentResult && (
+              <button
+                type="button"
+                onClick={() => setShowHint((h) => !h)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#1457E0] dark:text-[#5AA2FF] cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>{showHint ? "Hide hint" : "Hint"}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <h1 className="font-display text-lg sm:text-xl font-bold text-[#0B1B4D] dark:text-white leading-snug">
@@ -474,13 +597,14 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
         </h1>
 
         {showHint && currentQuestion.hint && !currentResult && (
-          <p className="text-xs font-medium text-[#5A6A92] dark:text-[#93A3CC] bg-[#1457E0]/[0.05] dark:bg-white/[0.04] rounded-xl px-3 py-2">
+          <p className="text-xs font-medium text-[#374151] dark:text-[#C5D2F0] bg-black/[0.04] dark:bg-white/[0.05] rounded-xl px-3 py-2 border border-black/10 dark:border-white/10">
             Hint: {currentQuestion.hint}
           </p>
         )}
       </div>
 
-      <div className="amay-card rounded-[28px] p-3 border border-[#1846AA]/15 dark:border-white/10 overflow-hidden">
+      {/* Clean Whitish Map Canvas with Crisp Black Political Borders */}
+      <div className="rounded-[28px] p-2.5 bg-white dark:bg-[#0B1324] border-2 border-[#111827] dark:border-white/25 shadow-[0_14px_34px_-16px_rgba(17,24,39,0.35)] overflow-hidden">
         <div
           role="application"
           tabIndex={0}
@@ -509,11 +633,12 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
               handlePanBy(0, -PAN_STEP_SVG_UNITS / zoomLevel);
             }
           }}
-          className="relative w-full aspect-[100/112] rounded-[20px] bg-gradient-to-b from-[#D5E9FC] via-[#C6E1FA] to-[#B7D8F8] dark:from-[#0A1733] dark:via-[#08132B] dark:to-[#070F22] overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0]"
+          className="relative w-full aspect-[100/112] rounded-[20px] bg-[#F7F9FC] dark:bg-[#091120] border border-[#111827]/25 dark:border-white/15 overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1457E0]"
         >
           <svg
             ref={svgRef}
             onPointerDown={handlePointerDown}
+            onPointerLeave={() => setHoveredStateName(null)}
             onClick={handleMapClick}
             viewBox={`0 0 ${INDIA_MAP_VIEWBOX_W} ${INDIA_MAP_VIEWBOX_H}`}
             preserveAspectRatio="xMidYMid meet"
@@ -526,61 +651,43 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
             }`}
           >
             <g transform={transform.toString()}>
-              {/* Subtle geographic graticule */}
+              {/* Subtle crisp graticule */}
               <line
                 x1="25"
                 y1="0"
                 x2="25"
                 y2={INDIA_MAP_VIEWBOX_H}
-                stroke="currentColor"
-                strokeWidth={0.2 * strokeScale}
-                className="text-[#1457E0]/12 dark:text-white/10"
+                stroke="#111827"
+                strokeOpacity={0.07}
+                strokeWidth={0.2 * borderScale}
               />
               <line
                 x1="50"
                 y1="0"
                 x2="50"
                 y2={INDIA_MAP_VIEWBOX_H}
-                stroke="currentColor"
-                strokeWidth={0.2 * strokeScale}
-                className="text-[#1457E0]/12 dark:text-white/10"
+                stroke="#111827"
+                strokeOpacity={0.07}
+                strokeWidth={0.2 * borderScale}
               />
               <line
                 x1="75"
                 y1="0"
                 x2="75"
                 y2={INDIA_MAP_VIEWBOX_H}
-                stroke="currentColor"
-                strokeWidth={0.2 * strokeScale}
-                className="text-[#1457E0]/12 dark:text-white/10"
-              />
-              <line
-                x1="0"
-                y1="28"
-                x2="100"
-                y2="28"
-                stroke="currentColor"
-                strokeWidth={0.2 * strokeScale}
-                className="text-[#1457E0]/12 dark:text-white/10"
+                stroke="#111827"
+                strokeOpacity={0.07}
+                strokeWidth={0.2 * borderScale}
               />
               <line
                 x1="0"
                 y1="56"
                 x2="100"
                 y2="56"
-                stroke="currentColor"
-                strokeWidth={0.25 * strokeScale}
-                strokeDasharray={`${1.4 * strokeScale} ${1.4 * strokeScale}`}
-                className="text-[#1457E0]/18 dark:text-white/12"
-              />
-              <line
-                x1="0"
-                y1="84"
-                x2="100"
-                y2="84"
-                stroke="currentColor"
-                strokeWidth={0.2 * strokeScale}
-                className="text-[#1457E0]/12 dark:text-white/10"
+                stroke="#111827"
+                strokeOpacity={0.14}
+                strokeDasharray={`${1.3 * borderScale} ${1.3 * borderScale}`}
+                strokeWidth={0.24 * borderScale}
               />
 
               {/* Water body labels */}
@@ -590,7 +697,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 fontSize="2.2"
                 fontWeight="700"
                 letterSpacing="0.35"
-                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
               >
                 ARABIAN SEA
               </text>
@@ -600,7 +707,7 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 fontSize="2.2"
                 fontWeight="700"
                 letterSpacing="0.35"
-                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
               >
                 BAY OF BENGAL
               </text>
@@ -610,36 +717,47 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 fontSize="2.2"
                 fontWeight="700"
                 letterSpacing="0.4"
-                className="fill-[#1457E0]/45 dark:fill-[#7BB8FF]/35 select-none pointer-events-none"
+                className="fill-[#374151]/55 dark:fill-[#93A3CC]/45 select-none pointer-events-none"
               >
                 INDIAN OCEAN
               </text>
 
-              {/* Official Indian Political States & Union Territories (complete J&K and Ladakh) */}
-              {INDIA_POLITICAL_STATES.map((st, idx) => (
-                <path
-                  key={st.name}
-                  d={st.d}
-                  className={`${POLITICAL_STATE_FILLS[idx % POLITICAL_STATE_FILLS.length]} hover:fill-[#CFE5FF] dark:hover:fill-[#22407A] transition-colors duration-150`}
-                />
-              ))}
+              {/* Official Indian Political States & Union Territories */}
+              {INDIA_POLITICAL_STATES.map((st, idx) => {
+                const isHovered = hoveredStateName === st.name;
+                return (
+                  <path
+                    key={st.name}
+                    d={st.d}
+                    onPointerEnter={() => setHoveredStateName(st.name)}
+                    className={`${POLITICAL_STATE_FILLS[idx % POLITICAL_STATE_FILLS.length]} ${
+                      isHovered
+                        ? "fill-[#DCEBFF] dark:fill-[#244073]"
+                        : "hover:fill-[#DCEBFF] dark:hover:fill-[#244073]"
+                    } transition-colors duration-150`}
+                  />
+                );
+              })}
 
-              {/* Crisp internal state boundaries */}
+              {/* Clear black internal state borders */}
               <path
                 d={INDIA_INTERNAL_BORDERS_PATH}
                 fill="none"
-                strokeWidth={0.28 * strokeScale}
+                stroke="#111827"
+                strokeOpacity={0.72}
+                strokeWidth={0.34 * borderScale}
                 strokeLinejoin="round"
-                className="stroke-[#1457E0]/45 dark:stroke-[#7BB8FF]/45 pointer-events-none"
+                className="dark:stroke-[#E5EEFF]/65 pointer-events-none"
               />
 
-              {/* Bold official international & coastal border of India */}
+              {/* Strong black international & coastal border of India */}
               <path
                 d={INDIA_OUTER_BORDER_PATH}
                 fill="none"
-                strokeWidth={0.55 * strokeScale}
+                stroke="#090D16"
+                strokeWidth={0.72 * borderScale}
                 strokeLinejoin="round"
-                className="stroke-[#0B3AA4] dark:stroke-[#5AA2FF] pointer-events-none"
+                className="dark:stroke-white pointer-events-none"
               />
 
               {currentResult && (
@@ -650,17 +768,17 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                       y1={(tapCoords.y / 100) * INDIA_MAP_VIEWBOX_H}
                       x2={currentQuestion.xPct}
                       y2={(currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H}
-                      stroke={currentResult.result.isHit ? "#10B981" : "#F43F5E"}
-                      strokeWidth={0.7 * strokeScale}
-                      strokeDasharray={`${1.4 * strokeScale} ${1.2 * strokeScale}`}
+                      stroke={currentResult.result.isHit ? "#059669" : "#E11D48"}
+                      strokeWidth={0.75 * borderScale}
+                      strokeDasharray={`${1.4 * borderScale} ${1.1 * borderScale}`}
                     />
                   )}
                   <circle
                     cx={currentQuestion.xPct}
                     cy={(currentQuestion.yPct / 100) * INDIA_MAP_VIEWBOX_H}
                     r={currentQuestion.radiusPct}
-                    className="fill-emerald-500/20 stroke-emerald-600 dark:stroke-emerald-400 pointer-events-none"
-                    strokeWidth={0.85 * strokeScale}
+                    className="amay-target-ring fill-emerald-500/20 stroke-emerald-600 dark:stroke-emerald-400 pointer-events-none"
+                    strokeWidth={0.9 * borderScale}
                   />
                   <circle
                     cx={currentQuestion.xPct}
@@ -673,19 +791,35 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
             </g>
           </svg>
 
+          {/* Animated tap ripples */}
+          {ripples.map((r) => (
+            <span
+              key={r.id}
+              style={{ left: `${r.leftPct}%`, top: `${r.topPct}%` }}
+              aria-hidden="true"
+              className={`amay-map-ripple absolute w-7 h-7 rounded-full border-2 pointer-events-none z-10 ${
+                r.tone === "hit"
+                  ? "border-emerald-600 bg-emerald-500/20"
+                  : r.tone === "miss"
+                    ? "border-rose-600 bg-rose-500/20"
+                    : "border-[#111827] bg-[#111827]/15 dark:border-white dark:bg-white/15"
+              }`}
+            />
+          ))}
+
           {transformedTapScreenPct && (
             <div
               style={{
                 left: `${transformedTapScreenPct.leftPct}%`,
                 top: `${transformedTapScreenPct.topPct}%`,
               }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 flex flex-col items-center"
+              className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20 flex flex-col items-center transition-all duration-150"
             >
               <span
                 className={`w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white ${
                   currentResult?.result.isHit
-                    ? "bg-emerald-500 text-white"
-                    : "bg-rose-500 text-white"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-rose-600 text-white"
                 }`}
               >
                 <MapPin className="w-4 h-4" />
@@ -699,14 +833,15 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 left: `${transformedLabelScreenPct.leftPct}%`,
                 top: `${transformedLabelScreenPct.topPct}%`,
               }}
-              className="absolute -translate-x-1/2 -translate-y-full -mt-1.5 pointer-events-none z-20 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold whitespace-nowrap shadow-xs"
+              className="absolute -translate-x-1/2 -translate-y-full -mt-1.5 pointer-events-none z-20 px-2.5 py-0.5 rounded-full bg-[#111827] text-white text-[10px] font-bold whitespace-nowrap shadow-sm border border-white/20"
             >
               {currentQuestion.targetLabel}
             </div>
           )}
 
-          <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-[11px] font-medium text-[#5A6A92] dark:text-[#93A3CC] pointer-events-none">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/85 dark:bg-[#0B142C]/85 backdrop-blur-xs">
+          {/* Bottom status pill + quick zoom-to-spot action */}
+          <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-[11px] font-medium text-[#111827] dark:text-[#DCE6FF] pointer-events-none">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#0B142C]/95 border border-black/15 dark:border-white/15 shadow-2xs">
               {currentResult ? (
                 <>
                   <Move className="w-3 h-3 text-[#1457E0] dark:text-[#5AA2FF]" />
@@ -719,19 +854,32 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
                 </>
               )}
             </span>
-            <span className="font-mono-nums px-2 py-0.5 rounded-full bg-white/85 dark:bg-[#0B142C]/85 backdrop-blur-xs shrink-0">
-              {zoomLevel.toFixed(1)}x
-            </span>
+
+            <div className="flex items-center gap-1.5 pointer-events-auto">
+              {currentResult && (
+                <button
+                  type="button"
+                  onClick={handleFocusTarget}
+                  className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-2xs cursor-pointer hover:bg-emerald-700 transition"
+                >
+                  Zoom spot
+                </button>
+              )}
+              <span className="font-mono-nums px-2 py-0.5 rounded-full bg-white/95 dark:bg-[#0B142C]/95 border border-black/15 dark:border-white/15 shadow-2xs shrink-0">
+                {zoomLevel.toFixed(1)}x
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Feedback Card */}
       {currentResult && (
         <div
-          className={`amay-card rounded-[24px] p-4 border-2 space-y-3 ${
+          className={`amay-card rounded-[24px] p-4 border-2 space-y-3 transition-all duration-200 ${
             currentResult.result.isHit
-              ? "border-emerald-500/45 bg-emerald-500/[0.06]"
-              : "border-rose-500/45 bg-rose-500/[0.06]"
+              ? "border-emerald-600/50 bg-emerald-500/[0.06]"
+              : "border-rose-600/50 bg-rose-500/[0.06]"
           }`}
         >
           <div className="flex items-start justify-between gap-2">
