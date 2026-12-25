@@ -75,13 +75,56 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
   onCompleteRound,
   questionsOverride,
 }) => {
+  const [roundSeed, setRoundSeed] = useState(0);
+
   const deck = useMemo(() => {
+    void roundSeed;
     const source =
       questionsOverride && questionsOverride.length > 0
         ? questionsOverride
         : getAllMapQuestions();
-    return source.slice(0, Math.min(8, source.length));
-  }, [questionsOverride]);
+    const roundSize = Math.min(8, source.length);
+    if (roundSize === 0) return [];
+
+    const storageKey = "amaysst_seen_map_ids_v1";
+    let seenIds: string[] = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (Array.isArray(parsed)) {
+        seenIds = parsed.filter((x): x is string => typeof x === "string");
+      }
+    } catch {
+      seenIds = [];
+    }
+
+    const seenSet = new Set(seenIds);
+    const unseen = source.filter((q) => !seenSet.has(q.id));
+    const seen = source.filter((q) => seenSet.has(q.id));
+
+    const shuffle = <T,>(arr: T[]): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
+    const orderedPool = [...shuffle(unseen), ...shuffle(seen)];
+    const picked = orderedPool.slice(0, roundSize);
+
+    try {
+      const nextSeen = Array.from(new Set([...picked.map((q) => q.id), ...seenIds]));
+      // Keep only the most recent history so every spot eventually cycles back cleanly
+      const maxHistory = Math.max(0, source.length - roundSize);
+      const trimmed = nextSeen.slice(0, maxHistory);
+      localStorage.setItem(storageKey, JSON.stringify(trimmed));
+    } catch {
+      // ignore storage quota/privacy errors
+    }
+
+    return picked;
+  }, [questionsOverride, roundSeed]);
 
   const [index, setIndex] = useState(0);
   const [tapCoords, setTapCoords] = useState<{ x: number; y: number } | null>(null);
@@ -428,13 +471,32 @@ export const MapQuizView: React.FC<MapQuizViewProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={onExit}
-            className="w-full h-12 rounded-[20px] amay-play-btn text-white font-semibold text-sm cursor-pointer"
-          >
-            Back to Subjects
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setIndex(0);
+                setTapCoords(null);
+                setCurrentResult(null);
+                setShowHint(false);
+                setHoveredStateName(null);
+                setAttempts([]);
+                setFinished(false);
+                setRoundSeed((s) => s + 1);
+                handleResetZoom(false);
+              }}
+              className="w-full h-12 rounded-[20px] amay-play-btn text-white font-semibold text-sm cursor-pointer"
+            >
+              Play Fresh Set
+            </button>
+            <button
+              type="button"
+              onClick={onExit}
+              className="w-full h-12 rounded-[20px] amay-card text-[#0B1B4D] dark:text-white font-semibold text-sm cursor-pointer"
+            >
+              Back to Subjects
+            </button>
+          </div>
         </div>
       </div>
     );
